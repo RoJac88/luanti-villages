@@ -34,15 +34,25 @@
 -- target is FUND_HOLIDAYS holidays of alms for the congregation it sees: each one's
 -- ALMS_TO and stake (M.level), at its own dinner scale. A donation is taken only while the
 -- fund is under the target, and no more than it lacks; over it donors keep their money and
--- spend it. What the fund holds over the target goes out after the alms and stakes,
--- poorest first, topping villagers up toward SAVINGS at the old dinner (18), not at their
--- own dinner scale: with dinner at 1 that was 8 emeralds, and a fund of 1,702 gave 15
--- (ColonyFood, 2026-11-15).
+-- spend it (since LongTown, below, past what the poor there lack too). What the fund
+-- holds over the target goes out after the alms and stakes, poorest first, topping
+-- villagers up toward SAVINGS at the old dinner (18), not at their own dinner scale:
+-- with dinner at 1 that was 8 emeralds, and a fund of 1,702 gave 15 (ColonyFood,
+-- 2026-11-15).
 --
 -- The rich give more (ticket 37b): donations are progressive, a tenth of savings from 8 to
--- 24 dinners, a fifth from 24 to 64 and three tenths past 64 (BANDS), at least 1, in place
--- of a tenth of all past 8. A librarian paid for a Mending book gives back a good share of
--- it, to go round as alms.
+-- 24 dinners, a fifth from 24 to 64 and three tenths past 64 (half since LongTown, below;
+-- BANDS), at least 1, in place of a tenth of all past 8. A librarian paid for a Mending
+-- book gives back a good share of it, to go round as alms.
+--
+-- No hoards (LongTown, 2026-11-28). With the fund at four holidays of alms, about 2,070
+-- emeralds, the tavern's till (tavern_till.lua) only filled it: it held 28% of the
+-- village's money and two services gave out 426, while a leatherworker kept 1,774 (33%)
+-- after giving 552, since past 64 dinners it gave three tenths. Now the fund holds
+-- FUND_HOLIDAYS (one) holiday of alms, past 64 dinners a donor gives half, and a donation
+-- is limited by what the fund lacks of its target and what the poor there lack of SAVINGS
+-- (`room`), so a hoard is given while there are poor to take it and the fund ends each
+-- service at its target.
 --
 -- Rotten flesh (ticket 37b). The fund's target adds FLESH_RESERVE (12 dinners) to its
 -- holidays of alms, so the cleric can buy the flesh players sell it (trade_window.lua). The
@@ -83,9 +93,9 @@ local RECHECK_SECONDS = 1
 local VILLAGER = "mobs_mc:villager"
 local CRAFT_BATCH = 4
 local STAKE_CAP = 3 * DINNER
-local FUND_HOLIDAYS = 4
+local FUND_HOLIDAYS = 1
 -- Progressive donations: the share of savings from each band's start, in dinners.
-local BANDS = {{from = 8, share = 0.1}, {from = 24, share = 0.2}, {from = 64, share = 0.3}}
+local BANDS = {{from = 8, share = 0.1}, {from = 24, share = 0.2}, {from = 64, share = 0.5}}
 local FLESH_RESERVE = 12 * DINNER
 local COAL = "mcl_core:coal_lump"
 local recipes = dofile(core.get_modpath("living_villages") .. "/recipes.lua")
@@ -276,6 +286,17 @@ function M.church_news(priest, villager, day)
 	return true
 end
 
+-- What donations may come to at the service: what the fund lacks of `target` and what
+-- those in `list` but the cleric lack of SAVINGS, which the fund over its target tops up,
+-- before the cleric's KEEP_SHARE.
+function M.room(priest, list, target)
+	local lack = 0
+	for _, villager in ipairs(list) do
+		if villager ~= priest then lack = lack + math.max(SAVINGS - possessions.emeralds(villager), 0) end
+	end
+	return (target - (priest._villages_alms or 0) + lack) / (1 - KEEP_SHARE)
+end
+
 -- Donations first, then alms, then news, among `list`. An alchemist (ticket 20) never goes
 -- to church, so one that happens to stand near the pulpit neither gives nor gets.
 function M.hold(priest, list, day, gossip)
@@ -287,9 +308,10 @@ function M.hold(priest, list, day, gossip)
 	local need = M.fund_target(priest, list)
 	priest._villages_alms_need = need
 	local target = need + M.flesh_reserve(priest)
+	local room = M.room(priest, list, target)
 	for _, villager in ipairs(list) do
 		if villager ~= priest then
-			M.collect(priest, villager, list, day, gossip, target - (priest._villages_alms or 0))
+			room = room - M.collect(priest, villager, list, day, gossip, room)
 		end
 	end
 	for _, villager in ipairs(list) do M.give(priest, villager, day) end
