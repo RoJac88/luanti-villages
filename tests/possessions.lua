@@ -341,6 +341,11 @@ do
 	v = possessions.assess(k)
 	assert(math.abs(v.value(CHICKEN) - 4.5) < 1e-9, tostring(v.value(CHICKEN)))
 	assert(v.value("mcl_fishing:fish_cooked") <= cap + 1e-9, "other dishes keep the cap")
+	-- Never over what its guests will pay for a dinner (dinner.guest_cap).
+	k._villages_dinner = {ceiling = 2}
+	v = possessions.assess(k)
+	assert(v.value(CHICKEN) <= 2 + 1e-9 and v.value("mcl_fishing:fish_cooked") <= 2 + 1e-9, tostring(v.value(CHICKEN)))
+	k._villages_dinner = nil
 	k._villages_dish_bids = nil
 	v = possessions.assess(k)
 	assert(math.abs(v.value(CHICKEN) - cap) < 1e-9, "a wanted dish at its cap: " .. v.value(CHICKEN))

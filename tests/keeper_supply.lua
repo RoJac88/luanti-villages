@@ -459,6 +459,15 @@ local bids = kate._villages_dish_bids
 assert(bids and math.abs(bids["mcl_mobitems:cooked_beef"] - 1.18) < 1e-9, "the cheapest ask")
 assert(not bids["mcl_fishing:fish_cooked"] and not bids["mcl_mobitems:beef"] and not bids["mcl_farming:bread"])
 assert(math.abs(dofile("possessions.lua").assess(kate).value("mcl_mobitems:cooked_beef") - 1.18) < 1e-9)
+-- An ask over what its guests will pay for a dinner is no bid (dinner.guest_cap).
+kate._villages_dinner = {ceiling = 1.3}
+supply.update_wants(kate, chests)
+assert(math.abs(kate._villages_dish_bids["mcl_mobitems:cooked_beef"] - 1.18) < 1e-9)
+kate._villages_dinner = {ceiling = 1.1}
+supply.update_wants(kate, chests)
+assert(kate._villages_dish_bids == nil, "both asks over what guests pay")
+kate._villages_dinner = nil
+supply.update_wants(kate, chests)
 -- Errands by taste (ticket 49): a wanted dish with a seller, that its guests are no more
 -- tired of than bread, goes before a farm fetch; one they ate all week does not.
 do

@@ -27,6 +27,14 @@
 --   and the guests who would have paid but found no dish (`short`); at the day's turn
 --   their sum is `demand`, which keeper_supply.lua stocks the pantry to. The meals alone
 --   are kept as `last_served`, for the pulpit (ticket 48c).
+-- * What guests will pay (`ceiling`): each evening the keeper notes what a dinner is worth
+--   to each paying guest that came (M.valued, from M.wants); at the day's turn the ceiling
+--   moves CEILING_LEARN of the way to the price at which GUEST_SHARE of them would dine,
+--   given MIN_GUESTS. Its dish bids stop there (possessions.assess, keeper_supply.dish_bids):
+--   the butcher alone cooks, and the keeper's bids followed its own plate cost and the asks
+--   it heard, so each sale raised the butcher's ask and the next bid with it, and guests
+--   turned away only moved the margin. Cooked fish went from 22 to 38 against a cost of 2
+--   to 5 while diners fell from 16 to 8 (LongTown, 2026-11-28).
 --
 -- Pure but for the jukebox's meta and the log.
 local core = minetest
@@ -43,9 +51,11 @@ local MARGIN_START, MARGIN_MIN, MARGIN_MAX = 1.1, 1, 2
 local COST_KEEP = cost_book.KEEP
 local POSTED = "villages_dinner_price"
 local EPSILON = 1e-6
+local GUEST_SHARE, CEILING_LEARN, MIN_GUESTS = 0.5, 0.5, 3
 
 local M = {ITEM = ITEM, MARKUP = MARKUP, MARKDOWN = MARKDOWN, POSTED = POSTED, MARGIN_START = MARGIN_START,
-	MARGIN_MIN = MARGIN_MIN, MARGIN_MAX = MARGIN_MAX, COST_KEEP = COST_KEEP}
+	MARGIN_MIN = MARGIN_MIN, MARGIN_MAX = MARGIN_MAX, COST_KEEP = COST_KEEP, GUEST_SHARE = GUEST_SHARE,
+	CEILING_LEARN = CEILING_LEARN, MIN_GUESTS = MIN_GUESTS}
 
 local function short_id(id)
 	return tostring(id):sub(1, 6)
@@ -115,8 +125,15 @@ function M.settle(keeper, jukebox, day)
 			core.log("action", string.format("[living_villages] keeper %s moved its dinner margin to %.2f (%s)",
 				short_id(keeper._id), factor, record.out and "ran out" or "guests turned away"))
 		end
+		local ceiling = record.ceiling
+		local willing = M.willing_price(record.values)
+		if willing then
+			ceiling = ceiling and ceiling + (willing - ceiling) * CEILING_LEARN or willing
+			core.log("action", string.format("[living_villages] keeper %s: guests would pay %.2f, dish bids up to %.2f",
+				short_id(keeper._id), willing, ceiling))
+		end
 		record = {day = day, factor = factor, demand = record.day and M.evening(record) or nil,
-			last_served = record.day and (record.served or 0) or nil}
+			last_served = record.day and (record.served or 0) or nil, ceiling = ceiling}
 		keeper._villages_dinner = record
 	end
 	local price = M.price(keeper)
@@ -156,6 +173,31 @@ function M.ran_out(keeper, day, id)
 		record.short = record.short or {}
 		record.short[id] = true
 	end
+end
+
+-- What a dinner was worth to a paying guest `id` that came this evening (M.wants).
+function M.valued(keeper, id, value, day)
+	if not keeper or not id or not value then return end
+	M.settle(keeper, nil, day)
+	local record = keeper._villages_dinner
+	record.values = record.values or {}
+	record.values[id] = value
+end
+
+-- The price at which GUEST_SHARE of the guests in `values` ({id = value}) would dine, or
+-- nil with fewer than MIN_GUESTS.
+function M.willing_price(values)
+	local list = {}
+	for _, value in pairs(values or {}) do list[#list + 1] = value end
+	if #list < MIN_GUESTS then return nil end
+	table.sort(list, function(a, b) return a > b end)
+	return list[math.max(math.ceil(#list * GUEST_SHARE), 1)]
+end
+
+-- The most the keeper pays for a dish: what its guests will pay for a dinner (`ceiling`),
+-- or nil until it has seen enough of them.
+function M.guest_cap(keeper)
+	return (keeper and keeper._villages_dinner or {}).ceiling
 end
 
 -- A meal served at the keeper's tavern.
@@ -205,10 +247,10 @@ end
 -- loaf's worth scaled down to the cheapest prepared food offered (street_cost), where
 -- that is under its reference price for a loaf: it would feed itself for that. Its urgency,
 -- money factor and variety apply as before. A dear street loaf no longer makes a dear
--- dinner look fair.
+-- dinner look fair. Returns whether it dines and what a dinner is worth to it.
 function M.wants(self, price, day, assess, dishes, heard)
 	local choice = self._villages_dinner_choice
-	if choice and choice.day == day and choice.price == price then return choice.dines end
+	if choice and choice.day == day and choice.price == price then return choice.dines, choice.value end
 	local view = assess(self)
 	local value = view.value(BREAD) or 0
 	if dishes and #dishes > 0 and view.variety then
@@ -221,8 +263,8 @@ function M.wants(self, price, day, assess, dishes, heard)
 	if street and loaf and street < loaf then value = value * street / loaf end
 	local dines = value >= price
 	if not choice or choice.day ~= day then prices.learn(self, ITEM, price, prices.LEARN_NEWS) end
-	self._villages_dinner_choice = {day = day, price = price, dines = dines}
-	return dines
+	self._villages_dinner_choice = {day = day, price = price, dines = dines, value = value}
+	return dines, value
 end
 
 -- It paid `price` for a dinner.
