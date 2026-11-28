@@ -76,6 +76,7 @@ local dinner = dofile(core.get_modpath("living_villages") .. "/dinner.lua")
 local tally = dofile(core.get_modpath("living_villages") .. "/economy_tally.lua")
 local prices = dofile(core.get_modpath("living_villages") .. "/prices.lua")
 local market = dofile(core.get_modpath("living_villages") .. "/keeper_market.lua")
+local till = dofile(core.get_modpath("living_villages") .. "/tavern_till.lua")
 
 local SUPPLY_RADIUS = 48
 local COMPOSTER_HEIGHT = 8
@@ -493,6 +494,12 @@ local PREFER_AGAIN = 600
 -- The dish it would rather go for than a farm's bread, and the two tastes; or nil.
 function M.preferred_dish(self, now)
 	local wants = self._villages_dish_wants or {}
+	-- Only at an ask it would pay (possessions.assess's dish worth): it set off for the
+	-- butcher's dishes asked over its cap, bought nothing and lost its free stage to three
+	-- such errands while the farms waited (LongTown, 2026-11-28).
+	local plate_cap = dinner.plate(self) * dinner.MARGIN_MAX
+	local guests = dinner.guest_cap(self) or math.huge
+	local bids = self._villages_dish_bids or {}
 	local short = (self._villages_dish_short or 0) > 0
 	local taste = possessions.variety_of(self)
 	local bread = taste(BREAD)
@@ -502,7 +509,8 @@ function M.preferred_dish(self, now)
 		local item = entry.item
 		if entry.kind == "has" and entry.who ~= self._id and item ~= BREAD and food.is_prepared(item)
 			and ((wants[item] or 0) > 0 or (short and wants[item] == nil)) and (entry.count or 0) > 0
-			and (tried[item] or 0) <= now then
+			and (tried[item] or 0) <= now
+			and (not entry.price or entry.price <= math.min(math.max(plate_cap, bids[item] or 0), guests)) then
 			local t = taste(item)
 			if t >= bread and (not best or t > best_taste or (t == best_taste and item < best)) then
 				best, best_taste = item, t
@@ -637,6 +645,8 @@ local function cook_tick(self, jukebox, now)
 	local chests = pantry.chests(jukebox)
 	if chests then
 		M.float(self, chests)
+		-- The till over a few days' food goes to the alms fund (tavern_till.lua).
+		till.tithe(self, chests, jukebox, core.get_day_count(), FLOAT)
 		M.shelve(self, chests)
 		M.feed_keeper(self, chests)
 		M.price_plate(self, chests)
