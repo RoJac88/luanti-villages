@@ -56,11 +56,11 @@ assert(alms.SAVINGS == 8 * ledger.DINNER)
 assert(alms.donation(alms.SAVINGS) == 0)
 assert(alms.donation(alms.SAVINGS + 1) == 1)
 assert(alms.donation(alms.SAVINGS + 150) == 15)
--- Progressive (ticket 37b): a tenth from 8 to 24 dinners, a fifth to 64, three tenths past.
+-- Progressive (ticket 37b): a tenth from 8 to 24 dinners, a fifth to 64, half past (LongTown).
 local D = ledger.DINNER
 assert(alms.donation(24 * D) == math.floor(16 * D * 0.1))
 assert(alms.donation(64 * D) == math.floor(16 * D * 0.1 + 40 * D * 0.2))
-assert(alms.donation(100 * D) == math.floor(16 * D * 0.1 + 40 * D * 0.2 + 36 * D * 0.3))
+assert(alms.donation(100 * D) == math.floor(16 * D * 0.1 + 40 * D * 0.2 + 36 * D * 0.5))
 assert(alms.donation(32 * D, 0.5) == math.floor(16 * D * 0.5 * 0.1 + 40 * D * 0.5 * 0.2), "bands at its dinner scale")
 -- 688 gives 80: 28.8 from the first band and 51.2 from the second.
 local RICH = 688
@@ -203,20 +203,46 @@ do
 	local priest9 = villager("cleric9", 0, {_profession = "cleric"})
 	assert(alms.fund_target(priest9, {priest9, a, b}) == alms.FUND_HOLIDAYS * (2 * alms.ALMS_TO + alms.STAKE_CAP))
 
-	-- Room for 10: the donor gives 10, not a tenth of its excess.
+	-- Room for 10 in the fund: the donor gives that and the cleric's share, not a tenth of
+	-- its excess.
 	local full = villager("cleric10", 0, {_profession = "cleric"})
 	local donor = villager("donor", alms.SAVINGS + 2000)
 	local enough = villager("enough2", alms.SAVINGS)
 	local target = alms.target(full, {full, donor, enough})
 	full._villages_alms = target - 10
 	alms.hold(full, {full, donor, enough}, day, nil)
-	assert(emeralds(donor) == alms.SAVINGS + 2000 - 10, "gives only what the fund lacks")
+	assert(emeralds(donor) == alms.SAVINGS + 2000 - math.ceil(10 / (1 - alms.KEEP_SHARE)), "gives only what the fund lacks")
 	-- At the target: nothing taken, and its money stays its own.
 	local at = villager("cleric11", 0, {_profession = "cleric"})
 	local donor2 = villager("donor2", alms.SAVINGS + 2000)
 	at._villages_alms = alms.target(at, {at, donor2, enough})
 	alms.hold(at, {at, donor2, enough}, day, nil)
 	assert(emeralds(donor2) == alms.SAVINGS + 2000 and donor2._villages_donated == day)
+
+	-- At the target with the poor there: a hoarder gives what they lack of SAVINGS, they get
+	-- it, and the fund ends at its target (LongTown, 2026-11-28: a fund of 2,070 at four
+	-- holidays held the tavern's till while a leatherworker kept 1,774).
+	assert(alms.FUND_HOLIDAYS == 1)
+	local church = villager("cleric14", 0, {_profession = "cleric"})
+	local hoarder = villager("hoarder", 100 * D)
+	local needy, needier = villager("needy", 0), villager("needier", 40)
+	local flock = {church, hoarder, needy, needier}
+	local goal = alms.target(church, flock)
+	church._villages_alms = goal
+	local lack = 2 * alms.SAVINGS - 40
+	assert(math.abs(alms.room(church, flock, goal) - lack / (1 - alms.KEEP_SHARE)) < 1e-9)
+	alms.hold(church, flock, day, nil)
+	local given = 100 * D - emeralds(hoarder)
+	assert(given == math.ceil(lack / (1 - alms.KEEP_SHARE)), given)
+	assert(emeralds(needy) == alms.SAVINGS and emeralds(needier) == alms.SAVINGS)
+	assert(math.abs(church._villages_alms - goal) <= 1, church._villages_alms)
+	-- With no one poor there, the hoarder keeps its money.
+	local quiet = villager("cleric15", 0, {_profession = "cleric"})
+	local miser = villager("miser", 100 * D)
+	local still = {quiet, miser, villager("comfy", alms.SAVINGS)}
+	quiet._villages_alms = alms.target(quiet, still)
+	alms.hold(quiet, still, day, nil)
+	assert(emeralds(miser) == 100 * D)
 
 	-- Over it: alms first, then the excess to the poorest, toward savings, down to the target.
 	local hoard = villager("cleric12", 0, {_profession = "cleric"})

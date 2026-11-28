@@ -641,4 +641,64 @@ do
 	inventories[key(pantry_chest)] = {}
 end
 
+-- The till (tavern_till.lua): over the float and TILL_DAYS of demand at the plate cost,
+-- once a day, to a cleric with a claimed pulpit near the jukebox; none near, it keeps it.
+do
+	local till = dofile("tavern_till.lua")
+	local possessions = dofile("possessions.lua")
+	inventories[key(pantry_chest)] = {["mcl_core:emerald"] = 400}
+	local kim = {_id = "kim", _villages_keeper = true, _villages_belongings = {["mcl_core:emerald"] = 100},
+		_villages_plate_cost = 10, _villages_dinner = {day = day, demand = 4}}
+	assert(till.cap(kim, 100) == 100 + till.TILL_DAYS * 4 * 10)
+	assert(till.excess(kim, chests, 100) == 500 - till.cap(kim, 100))
+	local objects = {}
+	minetest.get_objects_inside_radius = function() return objects end
+	assert(till.tithe(kim, chests, jukebox, day, 100) == 0, "no cleric near")
+	assert(pantry.count(chests, "mcl_core:emerald") == 400 and kim._villages_tithe_day == nil)
+	local pulpit = {x = 9, y = 0, z = 9}
+	local priest = {name = "mobs_mc:villager", _id = "pri", _profession = "cleric", _jobsite = pulpit}
+	local alchemist = {name = "mobs_mc:villager", _id = "alc", _profession = "cleric", _villages_alchemist = true,
+		_jobsite = pulpit}
+	local function object(e) return {get_luaentity = function() return e end} end
+	objects = {object(alchemist), object(priest)}
+	assert(till.tithe(kim, chests, jukebox, day, 100) == 0, "its pulpit is not claimed")
+	nodes[key(pulpit)] = "living_villages:pulpit"
+	metas[key(pulpit)] = {villager = "pri"}
+	local excess = till.excess(kim, chests, 100)
+	assert(till.tithe(kim, chests, jukebox, day, 100) == excess and excess > 0)
+	assert(pantry.count(chests, "mcl_core:emerald") == 400 - excess and possessions.emeralds(kim) == 100)
+	assert(priest._villages_alms + possessions.emeralds(priest) == excess, "the cleric's share and the fund")
+	assert(alchemist._villages_alms == nil)
+	pantry.put(chests, "mcl_core:emerald", 50)
+	assert(till.tithe(kim, chests, jukebox, day, 100) == 0, "once a day")
+	assert(till.tithe(kim, chests, jukebox, day + 1, 100) == 50)
+	-- Under the cap: nothing.
+	assert(till.tithe(kim, chests, jukebox, day + 2, 100) == 0 and kim._villages_tithe_day == day + 2)
+	-- Back from market with the pantry's money on it: from its own over the float.
+	inventories[key(pantry_chest)] = {["mcl_core:emerald"] = 10}
+	kim._villages_belongings = {["mcl_core:emerald"] = 400}
+	excess = till.excess(kim, chests, 100)
+	assert(excess > 10 and till.tithe(kim, chests, jukebox, day + 3, 100) == excess)
+	assert(pantry.count(chests, "mcl_core:emerald") == 0 and possessions.emeralds(kim) == 410 - excess)
+	minetest.get_objects_inside_radius = nil
+	nodes[key(pulpit)], metas[key(pulpit)] = nil, nil
+	inventories[key(pantry_chest)] = {}
+end
+
+-- A dish errand only at an ask it would pay: the butcher's fish over its cap is passed by.
+do
+	local fish = "mcl_fishing:fish_cooked"
+	local kay = {_id = "kay", _villages_keeper = true, _villages_plate_cost = 5, _villages_dish_wants = {[fish] = 3},
+		_villages_market_news = {{kind = "has", item = fish, who = "b1", price = 20, count = 4, heard = 0}}}
+	assert(supply.preferred_dish(kay, now) == nil, "20 over a cap of 10")
+	kay._villages_market_news[1].price = 9
+	assert(supply.preferred_dish(kay, now) == fish)
+	-- Over the plate cap, but a 46b bid: still within what its guests will pay.
+	kay._villages_market_news[1].price = 14
+	kay._villages_dish_bids = {[fish] = 14}
+	assert(supply.preferred_dish(kay, now) == fish)
+	kay._villages_dinner = {day = day, ceiling = 12}
+	assert(supply.preferred_dish(kay, now) == nil, "over what its guests pay")
+end
+
 print("keeper_supply.lua: ok")
