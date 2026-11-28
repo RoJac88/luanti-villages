@@ -674,6 +674,12 @@ do
 	assert(till.tithe(kim, chests, jukebox, day + 1, 100) == 50)
 	-- Under the cap: nothing.
 	assert(till.tithe(kim, chests, jukebox, day + 2, 100) == 0 and kim._villages_tithe_day == day + 2)
+	-- Back from market with the pantry's money on it: from its own over the float.
+	inventories[key(pantry_chest)] = {["mcl_core:emerald"] = 10}
+	kim._villages_belongings = {["mcl_core:emerald"] = 400}
+	excess = till.excess(kim, chests, 100)
+	assert(excess > 10 and till.tithe(kim, chests, jukebox, day + 3, 100) == excess)
+	assert(pantry.count(chests, "mcl_core:emerald") == 0 and possessions.emeralds(kim) == 410 - excess)
 	minetest.get_objects_inside_radius = nil
 	nodes[key(pulpit)], metas[key(pulpit)] = nil, nil
 	inventories[key(pantry_chest)] = {}

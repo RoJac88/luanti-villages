@@ -11,10 +11,11 @@
 -- Once a day on its shift (keeper_supply.lua), the till is the pantry's emeralds and the
 -- keeper's own. Its cap is the keeper's FLOAT and TILL_DAYS of the evening's demand at the
 -- plate cost (dinner.demand, dinner.plate). What the till holds over the cap is taken from
--- the pantry and given to a cleric with a claimed pulpit within CLERIC_REACH of the
--- jukebox, as a donation (alms.receive): the cleric keeps its share, and the fund over its
--- target goes out at the next service, poorest first. With no such cleric loaded, the till
--- keeps it.
+-- the pantry, then from the keeper's own emeralds over `float` (on market day it carries
+-- all the pantry's money: the first till found the pantry empty and gave nothing), and
+-- given to a cleric with a claimed pulpit within CLERIC_REACH of the jukebox, as a
+-- donation (alms.receive): the cleric keeps its share, and the fund over its target goes
+-- out at the next service, poorest first. With no such cleric loaded, the till keeps it.
 local core = minetest
 local possessions = dofile(core.get_modpath("living_villages") .. "/possessions.lua")
 local pantry = dofile(core.get_modpath("living_villages") .. "/tavern_pantry.lua")
@@ -65,6 +66,8 @@ function M.tithe(keeper, chests, jukebox, day, float)
 	keeper._villages_tithe_day = day
 	local gift = 0
 	while gift < excess and pantry.take(chests, EMERALD) do gift = gift + 1 end
+	local own = math.min(excess - gift, math.max(math.floor(possessions.emeralds(keeper) - float), 0))
+	if own > 0 then gift = gift + possessions.take(keeper, EMERALD, own) end
 	if gift == 0 then return 0 end
 	alms.receive(priest, gift, "the tavern of keeper " .. tostring(keeper._id):sub(1, 6))
 	return gift
