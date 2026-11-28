@@ -877,6 +877,17 @@ do
 		_villages_belongings = {["mcl_core:emerald"] = Q + 2}}
 	hungry.object = cheapskate.object
 	assert(meal.explain(hungry, jukebox):find("not worth"), meal.explain(hungry, jukebox))
+	-- What it would pay is noted for the keeper's dish ceiling (dinner.valued); one that
+	-- cannot pay, at what it holds.
+	local values = kate._villages_dinner.values or {}
+	assert(values.hun and values.hun < Q, tostring(values.hun))
+	local broke = {_id = "brk", _villages_seat = {table = tabletop}, _villages_food = 2,
+		_villages_belongings = {["mcl_core:emerald"] = 0}}
+	broke.object = cheapskate.object
+	if Q > 1 then
+		meal.explain(broke, jukebox)
+		assert(kate._villages_dinner.values.brk == 0, tostring(kate._villages_dinner.values.brk))
+	end
 	now = now + 10
 	meal.tick(cheapskate, 0.1, jukebox)
 	now = now + 5

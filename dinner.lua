@@ -28,7 +28,8 @@
 --   their sum is `demand`, which keeper_supply.lua stocks the pantry to. The meals alone
 --   are kept as `last_served`, for the pulpit (ticket 48c).
 -- * What guests will pay (`ceiling`): each evening the keeper notes what a dinner is worth
---   to each paying guest that came (M.valued, from M.wants); at the day's turn the ceiling
+--   to each guest that came (M.valued, from M.wants; one that cannot pay, its emeralds);
+--   at the day's turn the ceiling
 --   moves CEILING_LEARN of the way to the price at which GUEST_SHARE of them would dine,
 --   given MIN_GUESTS. Its dish bids stop there (possessions.assess, keeper_supply.dish_bids):
 --   the butcher alone cooks, and the keeper's bids followed its own plate cost and the asks
@@ -126,11 +127,11 @@ function M.settle(keeper, jukebox, day)
 				short_id(keeper._id), factor, record.out and "ran out" or "guests turned away"))
 		end
 		local ceiling = record.ceiling
-		local willing = M.willing_price(record.values)
+		local willing, guests = M.willing_price(record.values)
 		if willing then
 			ceiling = ceiling and ceiling + (willing - ceiling) * CEILING_LEARN or willing
-			core.log("action", string.format("[living_villages] keeper %s: guests would pay %.2f, dish bids up to %.2f",
-				short_id(keeper._id), willing, ceiling))
+			core.log("action", string.format("[living_villages] keeper %s: %d guests would pay %.2f, dish bids up to %.2f",
+				short_id(keeper._id), guests, willing, ceiling))
 		end
 		record = {day = day, factor = factor, demand = record.day and M.evening(record) or nil,
 			last_served = record.day and (record.served or 0) or nil, ceiling = ceiling}
@@ -184,14 +185,14 @@ function M.valued(keeper, id, value, day)
 	record.values[id] = value
 end
 
--- The price at which GUEST_SHARE of the guests in `values` ({id = value}) would dine, or
--- nil with fewer than MIN_GUESTS.
+-- The price at which GUEST_SHARE of the guests in `values` ({id = value}) would dine, and
+-- how many there were; nil with fewer than MIN_GUESTS.
 function M.willing_price(values)
 	local list = {}
 	for _, value in pairs(values or {}) do list[#list + 1] = value end
 	if #list < MIN_GUESTS then return nil end
 	table.sort(list, function(a, b) return a > b end)
-	return list[math.max(math.ceil(#list * GUEST_SHARE), 1)]
+	return list[math.max(math.ceil(#list * GUEST_SHARE), 1)], #list
 end
 
 -- The most the keeper pays for a dish: what its guests will pay for a dinner (`ceiling`),

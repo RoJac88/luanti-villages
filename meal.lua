@@ -246,6 +246,8 @@ local function order(self, jukebox, chests, choose)
 		end
 	end
 	local keeper = villager and price > 0 and keeper_state(jukebox) or nil
+	-- One that cannot pay would pay what it holds: left out, the broke raised the ceiling.
+	if villager and not willing and not value then value = possessions.emeralds(self) end
 	dinner.valued(keeper, self._id, value, day)
 	if #dishes == 0 and willing then dinner.ran_out(keeper, day, self._id) end
 	if #dishes == 0 and not (villager and raw_plate(chests)) then return nil, "the pantry is empty" end
