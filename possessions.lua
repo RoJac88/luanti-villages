@@ -935,13 +935,17 @@ function M.assess(self, offered)
 	-- (keeper_supply.dish_bids), and while the pantry is short of the dish it is worth
 	-- that much to it, its own hunger and money aside: it buys for the tavern. Fed, it
 	-- valued cooked beef at about 1 under its cap of 1.5.
+	-- Never more than its guests will pay for a dinner (dinner.guest_cap): with the butcher
+	-- the only cook, both caps followed what the keeper had already paid.
 	local dish_least
 	if self._villages_keeper and not self.child then
 		local cap = dinner.plate(self) * dinner.MARGIN_MAX
 		local bids = self._villages_dish_bids or {}
 		local short = (self._villages_dish_short or 0) > 0
+		local guests = dinner.guest_cap(self)
 		for item in pairs(goods.CATEGORIES.dish) do
 			local bid = math.max(cap, bids[item] or 0)
+			if guests then bid = math.min(bid, guests) end
 			worth[item] = math.min(worth[item] or math.huge, bid)
 			if short then
 				dish_least = dish_least or {}
@@ -962,6 +966,7 @@ function M.assess(self, offered)
 			held = held or M.held(self)
 			extra[item] = (extra[item] or 0) + math.max(count, held[item] or 0) + spread
 			local bid = math.max(cap, bids[item] or 0)
+			if guests then bid = math.min(bid, guests) end
 			worth[item] = math.min(worth[item] or math.huge, bid)
 			if count > 0 or spread > 0 then
 				dish_least = dish_least or {}

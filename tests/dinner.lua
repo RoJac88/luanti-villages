@@ -248,4 +248,33 @@ do
 	assert(old._villages_dish_cost == nil and old._villages_input_cost["mcl_wool:white_carpet"] == nil)
 end
 
+-- What guests will pay: the price half the paying guests that came would dine at, learned
+-- half way each day, from MIN_GUESTS; it carries over the day's turn.
+do
+	assert(dinner.willing_price({a = 9, b = 3}) == nil, "too few guests")
+	assert(dinner.willing_price({a = 9, b = 3, c = 6, d = 1}) == 6)
+	local kim = {_id = "kim", _villages_keeper = true, _villages_plate_cost = 10}
+	assert(dinner.guest_cap(kim) == nil)
+	for id, value in pairs({a = 4, b = 8, c = 2}) do dinner.valued(kim, id, value, 1) end
+	dinner.valued(kim, "a", 4, 1)
+	dinner.valued(kim, nil, 9, 1)
+	dinner.valued(kim, "d", nil, 1)
+	dinner.settle(kim, nil, 2)
+	assert(dinner.guest_cap(kim) == 4, tostring(dinner.guest_cap(kim)))
+	for id, value in pairs({a = 12, b = 12, c = 12}) do dinner.valued(kim, id, value, 2) end
+	dinner.settle(kim, nil, 3)
+	assert(near(dinner.guest_cap(kim), 4 + (12 - 4) * dinner.CEILING_LEARN))
+	-- An evening with too few guests leaves it where it was.
+	dinner.valued(kim, "a", 1, 3)
+	dinner.settle(kim, nil, 4)
+	assert(near(dinner.guest_cap(kim), 8))
+	dinner.valued(nil, "a", 1, 4)
+	-- A guest's choice gives its value too, and again from the day's record.
+	local g = {_id = "g", _villages_food = 2}
+	local dines, value = dinner.wants(g, 1, 1, function() return {value = function() return 7 end} end)
+	assert(dines and value == 7)
+	dines, value = dinner.wants(g, 1, 1, function() error("asked again") end)
+	assert(dines and value == 7)
+end
+
 print("dinner.lua: ok")
