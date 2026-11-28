@@ -9,7 +9,8 @@
 --
 -- Setup, in order:
 --   1. forceload and emerge AREA around spawn; fail unless the ground there is grass
---   2. dig a pond, so the planner can place the fisherman's hut
+--   2. dig a pond, so the planner can place the fisherman's hut, marked as a structure
+--      while the village is planned so no building comes within POND_CLEAR of it
 --   3. plan, terraform and place the village with PseudoRandom(lv_town_seed), as
 --      mcl_villages' build_a_settlement does; living_villages' planner, buildings,
 --      stash chests and staffing all apply
@@ -28,6 +29,14 @@ local AREA = 112
 local LABOUR = tonumber(core.settings:get("lv_town_labour")) or 2
 local CHICKENS, COWS = 4, 4
 local GRASS = "mcl_core:dirt_with_grass"
+-- The planner keeps a building's footprint STRUCTURE_MARGIN (site_planner.lua's
+-- structure_margin, 4) from any structure node. Markers on a ring POND_RING out keep
+-- footprints about POND_CLEAR from the water. None over the water, which the fisherman's
+-- hut must see in reach (with them there, no hut was planned). With a margin of 2, a
+-- house's door opened onto the 2-deep pond and two clerics drowned in it (LongTown,
+-- 2026-11-28).
+local POND_RING, POND_CLEAR = 3, 8
+local MARKERS = {"mcl_core:glass", "mcl_wool:white", "mcl_core:goldblock"}
 local WATER = "mcl_core:water_source"
 
 -- Every trade the village must have, and the block that makes one.
@@ -417,11 +426,32 @@ local function phase_village()
 		end
 	end
 	report.pond = {x = px, z = pz, r = math.floor(math.sqrt(px * px + pz * pz))}
-	reserved[#reserved + 1] = {px - 2, pz - 2, 10, 12}
+	reserved[#reserved + 1] = {px - POND_CLEAR, pz - POND_CLEAR, 6 + 2 * POND_CLEAR, 8 + 2 * POND_CLEAR}
+	-- A structure node (village_fragments.structure_test: not ground content) every few
+	-- blocks on a ring round the pond, taken away once the village is planned.
+	local marker
+	for _, name in ipairs(MARKERS) do
+		local def = core.registered_nodes[name]
+		if def and def.is_ground_content == false then marker = name break end
+	end
+	if not marker then return finish(false, "no structure node to mark the pond with") end
+	local marked = {}
+	for x = px - POND_RING, px + 5 + POND_RING do
+		for z = pz - POND_RING, pz + 7 + POND_RING do
+			local ring = (x == px - POND_RING or x == px + 5 + POND_RING or z == pz - POND_RING
+				or z == pz + 7 + POND_RING) and (x + z) % 3 == 0
+			if ring then
+				local at = {x = x, y = G + 1, z = z}
+				core.set_node(at, {name = marker})
+				marked[#marked + 1] = at
+			end
+		end
+	end
 	building = true
 	local minp, maxp = {x = -40, y = G - 40, z = -40}, {x = 39, y = G + 39, z = 39}
 	local ok, info = pcall(settlements.create_site_plan, maxp, minp, pr)
 	building = false
+	for _, at in ipairs(marked) do core.remove_node(at) end
 	if not ok or not info then return finish(false, "no village plan: " .. tostring(info)) end
 	local names = {}
 	for _, b in ipairs(info) do names[#names + 1] = b.name end
