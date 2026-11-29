@@ -27,6 +27,13 @@
 --                                                      v
 --                                     returning -> choosing
 --
+-- It looks again at what the village needs (`reconsider`) every RECONSIDER_SECONDS while
+-- nothing of its project is built: one the village no longer needs most is dropped and the
+-- next chosen, and one it still needs takes the current reason. In LongTown (2026-11-29) a
+-- greenhouse chosen while villagers went hungry was still its project, and "hungry" its
+-- reason, 80 days later with no one hungry: each time its site went bad (11 times) it found
+-- another for the same greenhouse. A player's order is never dropped this way.
+--
 -- Like a farmer, it works out of range of vanilla's commute: while it has work to do
 -- activity_override answers for it, and its trips use the farm trip's fields, which
 -- navigation.lua and the modules that leave a working villager alone already know.
@@ -82,6 +89,9 @@ local DEFAULT_CAPACITY = 256
 local DEFAULT_BLOCK_SECONDS = 0.25
 local MAX_PER_TURN = 4
 local SITE_RETRY_SECONDS = 60
+-- How often a project nothing has been built of is checked against what the village needs.
+local RECONSIDER_SECONDS = 600
+M.RECONSIDER_SECONDS = RECONSIDER_SECONDS
 local VILLAGE_RADIUS = 128
 local DEFAULT_CHEST_RADIUS = 32
 local BUY_DISTANCE = 10
@@ -709,6 +719,31 @@ local function choose(self, session, bench)
 	core.log("action", string.format("[living_villages] builder %s will put up a %s (%s: %s)", tostring(self._id),
 		need.building, need.need, need.reason))
 end
+
+-- Checks a default project nothing has been built of against what the village needs now
+-- (see the header). Returns the project still in hand, or nil when it was dropped.
+local function reconsider(self, session, bench, project, now)
+	if project.order or project.source or project.started then return project end
+	session.reconsider_at = session.reconsider_at or now + RECONSIDER_SECONDS
+	if now < session.reconsider_at then return project end
+	session.reconsider_at = now + RECONSIDER_SECONDS
+	local need = next_need(bench)
+	if need and need.building == project.building then
+		if need.reason ~= project.reason or need.need ~= project.need then
+			project.reason, project.need = need.reason, need.need
+			project.near, project.within, project.keep_away = need.near, need.within, need.keep_away
+			save_project(bench, project)
+		end
+		return project
+	end
+	core.log("action", string.format("[living_villages] builder %s drops its %s (%s): the village now needs %s",
+		tostring(self._id), project.building, tostring(project.reason),
+		need and string.format("a %s (%s: %s)", need.building, need.need, need.reason) or "nothing"))
+	market.clear(self)
+	save_project(bench, nil)
+	return nil
+end
+M._reconsider = reconsider
 
 local function start_search(self, session, bench, project)
 	local request = site_request(bench, project)
@@ -1766,6 +1801,15 @@ local function tick(self, session, bench, now)
 		session.next_at = now + TICK_SECONDS
 		release(self, session)
 		return
+	end
+	if (project.state == "finding_site" or project.state == "no_site" or project.state == "requires_materials")
+		and not session.searching then
+		project = reconsider(self, session, bench, project, now)
+		if not project then
+			session.next_at = now + TICK_SECONDS
+			release(self, session)
+			return
+		end
 	end
 	if project.state == "finding_site" or project.state == "no_site" then
 		if not session.searching and now >= (session.retry_at or 0) then

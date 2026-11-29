@@ -399,6 +399,43 @@ do
 	assert(project.pos.x ~= first.pos.x or project.pos.z ~= first.pos.z)
 end
 
+-- What it no longer needs most, with nothing built of it, it drops for what it does
+-- (LongTown, 2026-11-29: a greenhouse for hunger 80 days after the hunger ended); what it
+-- still needs takes today's reason. Never before RECONSIDER_SECONDS, never a started one.
+do
+	local entity = hired()
+	world.meta(BENCH_POS).fields.villages_project = core.serialize({state = "finding_site", building = "hut",
+		need = "food", reason = "3 of 5 villagers are hungry"})
+	advance(entity, 6)
+	assert(builder.load_project(BENCH_POS).reason == "3 of 5 villagers are hungry", "not yet")
+	world.now = world.now + builder.RECONSIDER_SECONDS
+	advance(entity, 6)
+	local kept = builder.load_project(BENCH_POS)
+	assert(kept.building == "hut" and kept.reason ~= "3 of 5 villagers are hungry", kept.reason)
+
+	world.meta(BENCH_POS).fields.villages_project = core.serialize({state = "requires_materials", building = "tower",
+		need = "food", reason = "3 of 5 villagers are hungry", pos = {x = 20, y = 0, z = 20}, rotat = "0"})
+	world.now = world.now + builder.RECONSIDER_SECONDS
+	local logs, real_log = {}, minetest.log
+	minetest.log = function(_, line) logs[#logs + 1] = line end
+	advance(entity, 6)
+	minetest.log = real_log
+	local now_project = builder.load_project(BENCH_POS)
+	assert(not now_project or now_project.building == "hut", now_project and now_project.building)
+	local dropped = false
+	for _, line in ipairs(logs) do
+		if line:find("drops its tower", 1, true) then dropped = true end
+	end
+	assert(dropped, "logged")
+
+	-- A started project stays.
+	world.meta(BENCH_POS).fields.villages_project = core.serialize({state = "requires_materials", building = "tower",
+		need = "food", reason = "old", started = true, pos = {x = 20, y = 0, z = 20}, rotat = "0"})
+	world.now = world.now + builder.RECONSIDER_SECONDS
+	advance(entity, 6)
+	assert(builder.load_project(BENCH_POS).building == "tower")
+end
+
 -- A second bench does not take the first one's site, unless that bench has gone.
 do
 	local entity = hired()
