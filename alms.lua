@@ -36,9 +36,8 @@
 -- fund is under the target, and no more than it lacks; over it donors keep their money and
 -- spend it (since LongTown, below, past what the poor there lack too). What the fund
 -- holds over the target goes out after the alms and stakes, poorest first, topping
--- villagers up toward SAVINGS at the old dinner (18), not at their own dinner scale:
--- with dinner at 1 that was 8 emeralds, and a fund of 1,702 gave 15 (ColonyFood,
--- 2026-11-15).
+-- villagers up toward SAVINGS (at the old dinner, 18, until LongTown: see below; with
+-- dinner at 1 that was 8 emeralds, and a fund of 1,702 gave 15, ColonyFood, 2026-11-15).
 --
 -- The rich give more (ticket 37b): donations are progressive, a tenth of savings from 8 to
 -- 24 dinners, a fifth from 24 to 64 and three tenths past 64 (half since LongTown, below;
@@ -53,6 +52,15 @@
 -- is limited by what the fund lacks of its target and what the poor there lack of SAVINGS
 -- (`room`), so a hoard is given while there are poor to take it and the fund ends each
 -- service at its target.
+--
+-- Savings at each one's own dinner (LongTown, 2026-11-29). `room` and the top-up from the
+-- fund over its target counted SAVINGS at the old dinner of 18, 144 emeralds, while a
+-- tavern dinner cost 3 or 4: each service collected enough from the rich to bring 9 to 11
+-- villagers to exactly 144, about 40 dinners, fishermen and the librarian among them. The
+-- old dinner was kept for the top-up so a fund of 1,702 would not go out 8 emeralds at a
+-- time (ColonyFood, 2026-11-15); since `room` limits donations to what the fund and the poor
+-- lack, the fund no longer piles up, so both now count SAVINGS at the villager's own dinner
+-- scale (`savings`).
 --
 -- Rotten flesh (ticket 37b). The fund's target adds FLESH_RESERVE (12 dinners) to its
 -- holidays of alms, so the cleric can buy the flesh players sell it (trade_window.lua). The
@@ -286,13 +294,18 @@ function M.church_news(priest, villager, day)
 	return true
 end
 
+-- SAVINGS at the villager's own dinner scale, in whole emeralds.
+function M.savings(villager)
+	return math.ceil(SAVINGS * dinner.scale(villager))
+end
+
 -- What donations may come to at the service: what the fund lacks of `target` and what
 -- those in `list` but the cleric lack of SAVINGS, which the fund over its target tops up,
 -- before the cleric's KEEP_SHARE.
 function M.room(priest, list, target)
 	local lack = 0
 	for _, villager in ipairs(list) do
-		if villager ~= priest then lack = lack + math.max(SAVINGS - possessions.emeralds(villager), 0) end
+		if villager ~= priest then lack = lack + math.max(M.savings(villager) - possessions.emeralds(villager), 0) end
 	end
 	return (target - (priest._villages_alms or 0) + lack) / (1 - KEEP_SHARE)
 end
@@ -332,7 +345,7 @@ function M.hold(priest, list, day, gossip)
 	for _, villager in ipairs(poorest) do
 		local over = (priest._villages_alms or 0) - target
 		if over <= 0 then break end
-		M.give(priest, villager, day, SAVINGS, math.floor(over))
+		M.give(priest, villager, day, M.savings(villager), math.floor(over))
 	end
 	for _, villager in ipairs(list) do M.church_news(priest, villager, day) end
 end

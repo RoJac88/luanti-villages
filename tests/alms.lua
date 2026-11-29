@@ -258,15 +258,24 @@ do
 	assert(emeralds(some) == 50 + 200 - alms.SAVINGS, emeralds(some))
 	-- Only the fund: its own emeralds stay.
 	assert(emeralds(hoard) == 0)
-	-- At a cheap dinner too it tops up toward SAVINGS at the old dinner, not 8 dinners at
-	-- 1 emerald (ColonyFood, 2026-11-15: a fund of 1,702 gave 15).
+	-- At a cheap dinner it tops up toward 8 of its own dinners, not SAVINGS at the old
+	-- dinner of 18 (LongTown, 2026-11-29: dinner at 3 or 4, villagers topped up to 144).
 	local cheap_priest = villager("cleric13", 0, {_profession = "cleric"})
 	local dinner_item = ledger.DINNER_ITEM
-	local thin = villager("thin", 0, {_villages_prices = {[dinner_item] = 1 / 18}})
+	local thin = villager("thin", 0, {_villages_prices = {[dinner_item] = 4 / 18}})
+	assert(alms.savings(thin) == math.ceil(alms.SAVINGS * 4 / ledger.DINNER))
 	local cheap_list = {cheap_priest, thin}
 	cheap_priest._villages_alms = alms.target(cheap_priest, cheap_list) + 500
 	alms.hold(cheap_priest, cheap_list, day, nil)
-	assert(emeralds(thin) == alms.SAVINGS, emeralds(thin))
+	assert(emeralds(thin) == alms.savings(thin), emeralds(thin))
+	-- And the rich there give only what it lacks of that.
+	local frugal = villager("cleric16", 0, {_profession = "cleric"})
+	local rich = villager("rich", 100 * D)
+	local slim = villager("slim", 0, {_villages_prices = {[dinner_item] = 4 / 18}})
+	local few = {frugal, rich, slim}
+	local aim = alms.target(frugal, few)
+	frugal._villages_alms = aim
+	assert(math.abs(alms.room(frugal, few, aim) - alms.savings(slim) / (1 - alms.KEEP_SHARE)) < 1e-9)
 end
 
 -- Rotten flesh (ticket 37b): the target holds a flesh reserve past the alms; the cleric pays
