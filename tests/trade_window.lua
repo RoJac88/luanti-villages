@@ -160,7 +160,7 @@ local charting = {
 		end
 	end,
 }
-window.install(def, {possessions = possessions, gossip = gossip, tavern = tavern, alms = alms, make = make,
+window.install(def, {news = {heard = function() return {} end}, possessions = possessions, gossip = gossip, tavern = tavern, alms = alms, make = make,
 	clock = {enabled = function() return enabled end}, charting = charting})
 
 local function inventory(contents)
@@ -434,6 +434,28 @@ do
 		0, 0, {[FLESH] = 200}, false, nil, nil, nil, {budget = 300, unit = 3})
 	assert(#full.buys == 0, "no room past its keep")
 
+	-- Flesh follows the leather market: the cheaper of its reference and the cheapest
+	-- leather heard offered, over PROFIT, so its leather sells at the market's price.
+	assert(near(window.leather_price(5), 4))
+	assert(near(window.leather_price(5, {{kind = "has", item = LEATHER, price = 1.25},
+		{kind = "needs", item = LEATHER, price = 0.5}, {kind = "has", item = FLESH, price = 0.1}}), 1))
+	assert(near(window.leather_price(5, {{kind = "has", item = LEATHER, price = 9}}), 4), "never over its reference")
+	assert(window.leather_price(nil, {}) == nil)
+	-- It stops buying while what it holds goes unsold for STALE_DAYS days.
+	local idle = {}
+	assert(not window.flesh_paused(idle, {}, 20), "holds none")
+	assert(window.flesh_paused(idle, {[LEATHER] = 2}, 20), "holds leather it never bought or sold")
+	idle._villages_flesh_since = 20 - window.STALE_DAYS
+	assert(not window.flesh_paused(idle, {[FLESH] = 9}, 20))
+	assert(window.flesh_paused(idle, {[FLESH] = 9}, 21))
+	idle._villages_converted_sold = {[LEATHER] = 20}
+	assert(not window.flesh_paused(idle, {[FLESH] = 9}, 21), "its leather sold")
+	-- asks.sold notes the day a conversion's product of its trade sells, not anything else.
+	local seller = {_id = "cler-s", _profession = "cleric"}
+	asks.sold(seller, LEATHER, 30, 1, 5)
+	asks.sold(seller, FLESH, 30, 3, 1)
+	assert(seller._villages_converted_sold[LEATHER] == 30 and seller._villages_converted_sold[FLESH] == nil)
+
 	-- The window.
 	local day = 9
 	minetest.get_day_count = function() return day end
@@ -445,7 +467,7 @@ do
 	player_inv.contents[EMERALD] = 1000
 	rep = 0
 	def.on_rightclick(cleric, player)
-	local unit = window.flesh_unit(prices.price(nil, LEATHER), 0)
+	local unit = window.flesh_unit(window.leather_price(prices.price(nil, LEATHER)), 0)
 	local lot, price = window.lot(unit, false)
 	local rows_now = window.rows(view, pouch, 5, 0, nil, false, nil, nil, nil, {budget = 40, unit = unit})
 	local _, index = row(rows_now.buys, FLESH)
@@ -454,6 +476,12 @@ do
 	assert(pouch[FLESH] == lots * lot and player_inv.contents[FLESH] == 60 - lots * lot, pouch[FLESH])
 	assert(cleric._budget == 40 - lots * price and pouch[EMERALD] == 5, "paid from its budget, not its purse")
 	assert(cleric._villages_tally.money.flesh_out == lots * price)
+	assert(cleric._villages_flesh_since == day, "first bought with none held")
+	-- Its leather unsold for STALE_DAYS days, it offers nothing for flesh.
+	day = day + window.STALE_DAYS + 1
+	handlers.fields(player, window.FORMNAME, {["buy_all_" .. index] = true})
+	assert(pouch[FLESH] == lots * lot, "paused")
+	day = day - window.STALE_DAYS - 1
 	assert(near(cleric._villages_input_cost[FLESH], price / lot), "its cost book's price per flesh")
 	-- Its leather now sells for more than three flesh cost it, whatever its asks say.
 	local leather_row = row(window.rows(view, pouch, 5, 0, nil, false, nil, function() return 0.5 end, nil,

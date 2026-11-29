@@ -321,6 +321,14 @@ function M.sold(seller, item, day, count, unit)
 		end
 	end
 	set_factor(seller, item, factor * MARKUP)
+	-- The day a conversion's product of its trade last sold (the cleric's leather, for
+	-- trade_window.flesh_paused).
+	for _, conversion in ipairs(goods.CONVERSIONS[cost_book.trade_of(seller) or ""] or {}) do
+		if conversion.to == item then
+			seller._villages_converted_sold = seller._villages_converted_sold or {}
+			seller._villages_converted_sold[item] = day
+		end
+	end
 	local sold = seller._villages_ask_sold or {}
 	local entry = sale(sold, item) or {count = 0}
 	sold[item] = {day = day, count = entry.count + (count or 1)}

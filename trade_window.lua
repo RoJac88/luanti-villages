@@ -60,6 +60,17 @@
 -- (ledger.lua). What it pays a player is money out of the village, the tally's
 -- `flesh_out`; what a player pays for premium goods comes back in, `premium_in`.
 --
+-- Flesh follows the leather market (LongTown, 2026-11-28). Its price came from the cleric's
+-- own reference price for leather, which learns only from its own sales, so leather left
+-- unsold never lowered it: the cleric would have paid 1.63 a flesh, about 150 emeralds out of
+-- the village, for leather it could not sell under 6.1 while the leatherworker sold it for
+-- about 1. Now the leather price it pays from (`leather_price`) is the lesser of its reference
+-- and the cheapest leather it heard offered (market news), over asks.PROFIT, so its leather
+-- can sell at the market's price. And while it holds flesh or leather and has sold no
+-- leather for STALE_DAYS days since it last did, or since it first bought, it buys no flesh
+-- (`flesh_paused`): `_villages_flesh_since` (the day it bought with none held) and
+-- `_villages_converted_sold` (asks.sold).
+--
 -- Diamonds (ticket 37d). A villager that buys diamonds from a player receives DIAMOND_BONUS
 -- (2) for each one sold, the second out of nowhere, so a smith's diamond gear can sell at a
 -- profit and still leave the player better off than mining and crafting. Its reference
@@ -112,6 +123,10 @@ local DIAMOND = "mcl_core:diamond"
 local DIAMOND_BONUS = 2
 -- The most rotten flesh the cleric holds: 32 leather's worth.
 local FLESH_KEEP = 96
+-- Days with flesh or leather held and no leather sold before it stops buying flesh.
+local STALE_DAYS = 3
+-- asks.PROFIT: its leather's floor over what three flesh cost it.
+local PROFIT = 1.25
 -- What it buys from a player: iron and gold at any time, flint and glass up to a stock.
 local ALCHEMY_BUYS = {NUGGET, INGOT, GOLD_NUGGET, GOLD, FLINT, GLASS, PANE}
 local ROWS = 6
@@ -125,6 +140,7 @@ local M = {
 	FORMNAME = FORMNAME, REP_STEP = REP_STEP,
 	REP_MAX = REP_MAX, REFUSE = REFUSE, URGENT = URGENT, ROWS = ROWS, DONATION_MIN = DONATION_MIN,
 	PREMIUM_ROWS = PREMIUM_ROWS, FLESH_KEEP = FLESH_KEEP, DIAMOND_BONUS = DIAMOND_BONUS,
+	STALE_DAYS = STALE_DAYS,
 }
 
 -- What the cleric pays for one rotten flesh: a third of its reference price for leather
@@ -132,6 +148,29 @@ local M = {
 function M.flesh_unit(leather, held)
 	local room = math.max(FLESH_KEEP - (held or 0), 0) / FLESH_KEEP
 	return (leather or 0) / 3 * (0.5 + 0.5 * room)
+end
+
+-- The leather price the cleric pays for flesh from: the lesser of its `reference` and the
+-- cheapest leather offered in `heard` (market news), over PROFIT. Nil with neither.
+function M.leather_price(reference, heard)
+	local least = reference
+	for _, entry in ipairs(heard or {}) do
+		if entry.kind == "has" and entry.item == LEATHER and entry.price and entry.price > 0
+			and (not least or entry.price < least) then
+			least = entry.price
+		end
+	end
+	return least and least / PROFIT
+end
+
+-- Whether the cleric buys no flesh on `day`: it holds flesh or leather (`held`) and has sold
+-- no leather in STALE_DAYS days since it last did, or since it first bought with none held.
+function M.flesh_paused(villager, held, day)
+	if (held[FLESH] or 0) + (held[LEATHER] or 0) == 0 then return false end
+	local sold = villager._villages_converted_sold and villager._villages_converted_sold[LEATHER]
+	local since = math.max(sold or -math.huge, villager._villages_flesh_since or -math.huge)
+	if since == -math.huge or not day then return since == -math.huge end
+	return day - since > STALE_DAYS
 end
 
 -- Whether a donation of `amount` emeralds on `day` is good gossip: DONATION_MIN or more,
@@ -398,6 +437,11 @@ function M.install(def, deps)
 		alms_module = alms_module or dofile(core.get_modpath("living_villages") .. "/alms.lua")
 		return alms_module
 	end
+	local news_module = deps.news
+	local function news()
+		news_module = news_module or dofile(core.get_modpath("living_villages") .. "/market_news.lua")
+		return news_module
+	end
 	local sessions = {}
 	-- Makes `count` (1 unset) of a premium good (premium.offers' entry) as an item stack:
 	-- its source item with its enchantments. Only consumables come more than one at a time.
@@ -450,8 +494,11 @@ function M.install(def, deps)
 		local held = possessions.held(villager)
 		local cleric
 		if M.takes_donations(villager) then
-			cleric = {budget = alms().flesh_budget(villager),
-				unit = M.flesh_unit(prices.price(villager._villages_prices, LEATHER), held[FLESH]),
+			local paused = M.flesh_paused(villager, held, core.get_day_count())
+			local leather = M.leather_price(prices.price(villager._villages_prices, LEATHER),
+				news().heard(villager))
+			cleric = {budget = paused and 0 or alms().flesh_budget(villager),
+				unit = M.flesh_unit(leather, held[FLESH]),
 				floor = asks.reservation(villager, LEATHER, view)}
 		end
 		return M.rows(view, held, possessions.emeralds(villager), reputation(villager, name),
@@ -638,7 +685,10 @@ function M.install(def, deps)
 		local count, pay = entry.lot * lots, entry.price * lots
 		if lots < 1 then return end
 		if entry.fund then
-			if alms().flesh_budget(villager) < pay then return end
+			if alms().flesh_budget(villager) < pay
+				or M.flesh_paused(villager, possessions.held(villager), core.get_day_count()) then
+				return
+			end
 		elseif possessions.emeralds(villager) < pay then
 			return
 		end
@@ -651,6 +701,8 @@ function M.install(def, deps)
 		if entry.fund then
 			-- The cleric's flesh (ticket 37b): from its flesh budget, money out of the village.
 			-- Its cost book notes it below, and its leather never sells under that.
+			local held = possessions.held(villager)
+			if (held[FLESH] or 0) + (held[LEATHER] or 0) == 0 then villager._villages_flesh_since = core.get_day_count() end
 			alms().pay_flesh(villager, pay)
 			tally.money(villager, "flesh_out", pay)
 		else
