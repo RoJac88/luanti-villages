@@ -64,9 +64,13 @@
 -- own reference price for leather, which learns only from its own sales, so leather left
 -- unsold never lowered it: the cleric would have paid 1.63 a flesh, about 150 emeralds out of
 -- the village, for leather it could not sell under 6.1 while the leatherworker sold it for
--- about 1. Now the leather price it pays from (`leather_price`) is the lesser of its reference
--- and the cheapest leather it heard offered (market news), over asks.PROFIT, so its leather
--- can sell at the market's price. And while it holds flesh or leather and has sold no
+-- about 1. Now the leather price it pays from (`leather_price`) is the least of its reference,
+-- the cheapest leather it heard offered (market news) and the lowest ask for leather of any
+-- villager within LEATHER_REACH holding some spare, or what one sold leather for in the last
+-- SALE_DAYS days (`_villages_leather_sale`, asks.sold), over asks.PROFIT, so its leather can
+-- sell at the market's price. The leatherworker sells in lots of 1 to 4 and seldom holds
+-- any spare, so its asks alone were often missing. News alone was not enough: the cleric hears it mostly at the
+-- holiday, and in LongTown it had not heard the leatherworker's offer, so it still paid 1.20. And while it holds flesh or leather and has sold no
 -- leather for STALE_DAYS days since it last did, or since it first bought, it buys no flesh
 -- (`flesh_paused`): `_villages_flesh_since` (the day it bought with none held) and
 -- `_villages_converted_sold` (asks.sold).
@@ -125,6 +129,10 @@ local DIAMOND_BONUS = 2
 local FLESH_KEEP = 96
 -- Days with flesh or leather held and no leather sold before it stops buying flesh.
 local STALE_DAYS = 3
+-- How far the cleric looks for villagers asking for leather (tavern_till's CLERIC_REACH).
+local LEATHER_REACH = 96
+-- How old a villager's last leather sale may be and still set the price.
+local SALE_DAYS = 3
 -- asks.PROFIT: its leather's floor over what three flesh cost it.
 local PROFIT = 1.25
 -- What it buys from a player: iron and gold at any time, flint and glass up to a stock.
@@ -140,7 +148,7 @@ local M = {
 	FORMNAME = FORMNAME, REP_STEP = REP_STEP,
 	REP_MAX = REP_MAX, REFUSE = REFUSE, URGENT = URGENT, ROWS = ROWS, DONATION_MIN = DONATION_MIN,
 	PREMIUM_ROWS = PREMIUM_ROWS, FLESH_KEEP = FLESH_KEEP, DIAMOND_BONUS = DIAMOND_BONUS,
-	STALE_DAYS = STALE_DAYS,
+	STALE_DAYS = STALE_DAYS, LEATHER_REACH = LEATHER_REACH, SALE_DAYS = SALE_DAYS,
 }
 
 -- What the cleric pays for one rotten flesh: a third of its reference price for leather
@@ -150,16 +158,18 @@ function M.flesh_unit(leather, held)
 	return (leather or 0) / 3 * (0.5 + 0.5 * room)
 end
 
--- The leather price the cleric pays for flesh from: the lesser of its `reference` and the
--- cheapest leather offered in `heard` (market news), over PROFIT. Nil with neither.
-function M.leather_price(reference, heard)
+-- The leather price the cleric pays for flesh from: the least of its `reference`, the
+-- cheapest leather offered in `heard` (market news) and the asks in `nearby` (a list of
+-- prices, M.install's nearby leather asks), over PROFIT. Nil with none.
+function M.leather_price(reference, heard, nearby)
 	local least = reference
-	for _, entry in ipairs(heard or {}) do
-		if entry.kind == "has" and entry.item == LEATHER and entry.price and entry.price > 0
-			and (not least or entry.price < least) then
-			least = entry.price
-		end
+	local function offer(price)
+		if price and price > 0 and (not least or price < least) then least = price end
 	end
+	for _, entry in ipairs(heard or {}) do
+		if entry.kind == "has" and entry.item == LEATHER then offer(entry.price) end
+	end
+	for _, price in ipairs(nearby or {}) do offer(price) end
 	return least and least / PROFIT
 end
 
@@ -437,6 +447,28 @@ function M.install(def, deps)
 		alms_module = alms_module or dofile(core.get_modpath("living_villages") .. "/alms.lua")
 		return alms_module
 	end
+	-- Leather prices of villagers within LEATHER_REACH of the cleric: the ask of one holding
+	-- spare leather, and what one sold leather for in the last SALE_DAYS days.
+	local function nearby_leather(cleric)
+		local found = {}
+		local pos = cleric.object and cleric.object:get_pos()
+		if not pos then return found end
+		local day = core.get_day_count()
+		for _, object in ipairs(core.get_objects_inside_radius(pos, LEATHER_REACH)) do
+			local e = object:get_luaentity()
+			if e and e ~= cleric and e.name == "mobs_mc:villager" and not e.child then
+				local sale = e._villages_leather_sale
+				if sale and sale.unit and day - (sale.day or -math.huge) <= SALE_DAYS then found[#found + 1] = sale.unit end
+				if (possessions.held(e)[LEATHER] or 0) > 0 then
+					local view = possessions.assess(e)
+					if view.surplus and (view.surplus[LEATHER] or 0) > 0 then
+						found[#found + 1] = asks.ask(e, LEATHER, view)
+					end
+				end
+			end
+		end
+		return found
+	end
 	local news_module = deps.news
 	local function news()
 		news_module = news_module or dofile(core.get_modpath("living_villages") .. "/market_news.lua")
@@ -496,7 +528,7 @@ function M.install(def, deps)
 		if M.takes_donations(villager) then
 			local paused = M.flesh_paused(villager, held, core.get_day_count())
 			local leather = M.leather_price(prices.price(villager._villages_prices, LEATHER),
-				news().heard(villager))
+				news().heard(villager), nearby_leather(villager))
 			cleric = {budget = paused and 0 or alms().flesh_budget(villager),
 				unit = M.flesh_unit(leather, held[FLESH]),
 				floor = asks.reservation(villager, LEATHER, view)}
