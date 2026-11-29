@@ -4448,8 +4448,30 @@ to it first, and nothing on it said which.
   (`keeper_supply.clear_pantry`): into its stash as it is, else its belongings if the
   stack has no wear or metadata, else it stays. Nothing is deleted, and the pantry's slots
   stay for food.
-- **Next.** Villagers trade beds to shorten their walks to work (ticket 50b), now that a
-  personal stash is plainly the bed's and a job stash plainly stays with the job.
+
+#### 50b. Villagers trade beds
+
+A villager takes the nearest free bed when it first looks (vanilla), before it has a job;
+its job comes later, from whichever free block it passes. Only a generated village pairs
+beds with job blocks (`village_staffing.lua`), so in a hand-built village the Builder
+slept by the tavern and the keeper by the bench (hc, 2026-11-29).
+
+- **When.** By day (7000 to 15000), every 90 to 120 s, an adult looks at the loaded adults
+  whose beds are within 64 of its own and trades with the one whose trade shortens their
+  two walks to work (bed to `_jobsite`) the most, by at least 8 nodes. One with no job
+  walks nowhere, so trading with it is worth what the other gains. Neither may be asleep,
+  seeking a farm job or on its way to bed.
+- **Goods follow their owners.** A personal stash belongs to its bed, so traded as is each
+  would inherit the other's chest. Instead the contents cross over, stack by stack, so
+  tools and enchanted things keep what they carry: what was in A's stash goes into B's old
+  chest, now A's, and the other way round, owners and labels swapped. A villager whose new
+  bed has no stash takes its goods into its belongings, if none carries wear or metadata;
+  otherwise, or if one side's goods do not fit the other's chest, the beds stay as they
+  are. Job stashes stay with the job.
+- **What resets.** The beds' `villager` meta, `_bed`, and the bed exit and route.
+  Jobs do not change: a role's block is its `_jobsite`, not its bed. Rent follows the bed
+  (its landlord mark), so the new sleeper pays it.
+- `living_villages_bed_swap` (true) turns it off.
 
 ## Open questions
 
