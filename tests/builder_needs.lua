@@ -199,4 +199,26 @@ do
 	assert(found.need == "mix" and found.building == "hut")
 end
 
+-- Whether a project's own need still holds, for a Builder looking again before it builds:
+-- a house with one bed free, not two; food while hungry with a food building listed; no need
+-- that is skipped; and the order needs come in.
+do
+	assert(needs.holds(survey({beds = beds(8, 0)}), "full", TABLE))
+	assert(needs.holds(survey({beds = beds(8, 1)}), "full", TABLE), "one death does not turn a house out")
+	assert(not needs.holds(survey({beds = beds(8, 2)}), "full", TABLE))
+	assert(not needs.holds(survey({beds = beds(8, 0)}), "full", {{name = "hut", max_num = 1}}), "no house listed")
+	local hungry = {adults = 8, hungry = 6, starving = 0}
+	assert(needs.holds(survey({food = hungry}), "food", TABLE))
+	assert(not needs.holds(survey({food = hungry}), "food", {{name = "hut", max_num = 1}}))
+	assert(not needs.holds(survey({food = hungry, free_by_profession = {farmer = 1}}), "food", TABLE))
+	assert(not needs.holds(survey({food = {adults = 8, hungry = 0, starving = 0}}), "food", TABLE))
+	assert(needs.holds(survey({idle = 3}), "jobs", TABLE))
+	assert(not needs.holds(survey({idle = 3, skip = {jobs = true}}), "jobs", TABLE))
+	assert(not needs.holds(survey({}), "tavern", TABLE), "every bed is served")
+	assert(needs.holds(survey({civic = {bell = {ORIGIN}, church = {ORIGIN}}}), "tavern", TABLE))
+	assert(needs.holds(survey({}), "mix", TABLE))
+	assert(needs.outranks("full", "tavern") and needs.outranks("tavern", "jobs"))
+	assert(not needs.outranks("tavern", "full") and not needs.outranks("mix", "mix"))
+end
+
 print("builder_needs: ok")
