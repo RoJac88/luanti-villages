@@ -72,6 +72,22 @@ With a stock building waiting for materials (`builder_families.lua`):
   (any)`). Logs it buys turn into four planks each in its pouch, and a porter it hires leaves planks in the
   chest. Logs you put in the chest stay logs.
 
+## Crafting
+
+With a stock building waiting for materials (`builder_crafts.lua`, ticket 49). `debug.txt` logs each craft as
+`builder <id> crafted N <item>`.
+
+- Put only planks and cobble in its chest for a small house: within a materials check (about 10 s at work) its
+  pouch holds the slabs, stairs and door, `Carried` counts them and `Missing` drops. The chest keeps the planks
+  and cobble the house itself needs.
+- Give it birch planks only: the oak slabs and stairs come out birch, and it builds with them.
+- Give it too few planks for the slabs: it makes whole batches it can finish and posts logs (any) for the rest,
+  not the slabs (inspector line `Builder wants`).
+- A torch row with sticks and coal in the chest: four torches a coal. With no coal it wants coal, not torches.
+- A greenhouse's lanterns and chain: with nuggets and ingots in the chest it makes them.
+- Smooth stone (a butcher's kitchen, a quarry) stays missing, wanted only if someone sells it.
+- A player's order of oak stairs, with birch planks in the chest: nothing crafted, it wants oak planks.
+
 ## No site
 
 Keep it from finding one, by building all around the village or with a very low

@@ -185,13 +185,14 @@ local function report(missing)
 	return {
 		rows = {
 			{item = COBBLE, need = 200, in_chests = 0, carried = stock.count(bob, COBBLE), missing = missing},
-			{item = "mcl_core:stonebrick", need = 10, in_chests = 0, carried = 0, missing = 10},
+			-- Plates take nether quartz: nobody sells it, and the Builder cannot craft one.
+			{item = "mcl_itemframes:plate", need = 10, in_chests = 0, carried = 0, missing = 10},
 		},
 		short = true, chests = {bench_chest},
 	}
 end
 market.update(bob, report(200))
-assert(bob._villages_builder_wants[COBBLE] == 200 and bob._villages_builder_wants["mcl_core:stonebrick"] == nil,
+assert(bob._villages_builder_wants[COBBLE] == 200 and bob._villages_builder_wants["mcl_itemframes:plate"] == nil,
 	"an unpriced material is no want: a player must bring it")
 assert(bob._villages_builder_drop.z == 2 and count(bob, EMERALD) == 320 and chest_count(bench_chest, EMERALD) == 0)
 assert(logs[#logs]:find("took 320 emerald"))
@@ -840,7 +841,7 @@ do
 	bb._villages_belongings[DYE] = 1
 	chests[key(bed_chest)].inv.stacks[1] = {name = OAK_PLANKS, count = 8}
 	market.update(bb, beds_report())
-	assert(stock.count(bb, BED) == 1 and table.concat(logs, "\n"):find("builder bb%-bui made 1 red bed"))
+	assert(stock.count(bb, BED) == 1 and table.concat(logs, "\n"):find("builder bb%-bui crafted 1 mcl_beds:bed_red_bottom"))
 	assert(stock.count(bb, GREY) == 1 and stock.count(bb, DYE) == 0)
 	assert(chest_count(bed_chest, OAK_PLANKS) + stock.count(bb, OAK_PLANKS) == 5, "three planks used")
 	assert(bb._villages_builder_wool == 2 and bb._villages_builder_wants[DYE] == 1, "the second bed's")

@@ -4386,6 +4386,33 @@ made and used and the player money flows (37b), not the emeralds villagers pay o
 **Success.** A player right-clicks a pulpit, in a generated or a handcrafted village, and learns
 in one line whether the village is well and what it lacks most, with the numbers below it.
 
+### 49. The Builder crafts
+
+Status: built. A Builder in `requires_materials` stalled on slabs, stairs, doors, fences, chests,
+carpets and the like, which nobody in the village sells, while it held the planks, cobble and
+wool they are made of. Now it crafts them (`builder_crafts.lua`), at once, by the game's
+recipes, from what its pouch and its bench chests hold past what the building itself needs as
+it is. What it still lacks it wants as the recipes' ingredients: planks as logs of any species,
+wool of any colour, the rest (stone, cobble, glass, sticks, dyes, coal, wheat, iron) as priced
+items. The red bed of 19i is one of its recipes.
+
+Decisions (2026-11-29, from a review of every building's bill):
+
+- **No smelting.** Smooth stone, polished stone slabs, terracotta and bricks stay things it
+  buys or a player brings. Stone itself comes from the masons.
+- **Iron goods are crafted** from the alchemist's ingots and nuggets: iron doors and
+  trapdoors, bars, hoppers, chains, lanterns, even an anvil (31 ingots).
+- **Ingredients, not products, are wanted** for anything it can craft, even an item with a
+  price of its own (panes, torches, carved stone brick).
+- **Other jobs' goods are bought**, not made: bookshelves (librarian), item frames
+  (cartographer).
+- **Families stay open:** a stock building's oak stairs may come out birch, from birch
+  planks, and a magenta pane red or white, the dyes the village has. chairs and tables of
+  mcl_decor became families for this. A player's order is made exactly.
+
+Left to a player: bells, sea lanterns, buckets and flowers (the Builder sells them), plates
+(nether quartz), smelted goods, stripped bark.
+
 ## Open questions
 
 - Price discovery (ticket 21):
