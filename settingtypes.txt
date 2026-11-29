@@ -176,6 +176,11 @@ living_villages_hunger_per_day (Villager hunger per day) float 4 0 12
 # always its own job stash. Pointing at a chest says which it is. 0 leaves every chest unused.
 living_villages_chest_reach (Chest reach) int 8 0 16
 
+# Villagers trade beds by day when it shortens their two walks to work by 8 nodes or more,
+# so in a hand-built village each ends up sleeping near its job. What is in their personal
+# stashes moves with them; their job stashes stay with the job.
+living_villages_bed_swap (Villagers trade beds) bool true
+
 # Seconds of work at its jobsite a crafting villager (tool smith, armorer, librarian and others)
 # spends on each item it makes from the materials it holds.
 living_villages_craft_seconds (Villager crafting seconds per item) int 120 1 3600

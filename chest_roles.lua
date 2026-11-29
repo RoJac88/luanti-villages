@@ -84,9 +84,9 @@ end
 local function nearest(pos, reach, names, keep)
 	local best, best_distance
 	for _, found in ipairs(core.find_nodes_in_area(lo(pos, reach), hi(pos, reach), names)) do
-		local distance = distance(pos, found)
-		if distance <= reach and (not keep or keep(found)) and (not best or distance < best_distance) then
-			best, best_distance = found, distance
+		local d = distance(pos, found)
+		if d <= reach and (not keep or keep(found)) and (not best or d < best_distance) then
+			best, best_distance = found, d
 		end
 	end
 	return best, best_distance
