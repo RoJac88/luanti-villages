@@ -4,8 +4,10 @@ vector = {
 	distance = function(a, b) return math.sqrt((a.x - b.x) ^ 2 + (a.y - b.y) ^ 2 + (a.z - b.z) ^ 2) end,
 	direction = function() return {x = 1, y = 0, z = 0} end,
 }
+local nearby_objects = {}
 minetest = {
 	get_modpath = function() return "." end,
+	get_objects_inside_radius = function() return nearby_objects end,
 	log = function(_, line) logs[#logs + 1] = line end,
 	show_formspec = function(name, formname, spec) shown[#shown + 1] = {name = name, formname = formname, spec = spec} end,
 	close_formspec = function() end,
@@ -441,6 +443,7 @@ do
 		{kind = "needs", item = LEATHER, price = 0.5}, {kind = "has", item = FLESH, price = 0.1}}), 1))
 	assert(near(window.leather_price(5, {{kind = "has", item = LEATHER, price = 9}}), 4), "never over its reference")
 	assert(window.leather_price(nil, {}) == nil)
+	assert(near(window.leather_price(5, {}, {2.5, 1.25, 0}), 1), "the lowest ask in reach")
 	-- It stops buying while what it holds goes unsold for STALE_DAYS days.
 	local idle = {}
 	assert(not window.flesh_paused(idle, {}, 20), "holds none")
@@ -487,6 +490,24 @@ do
 	local leather_row = row(window.rows(view, pouch, 5, 0, nil, false, nil, function() return 0.5 end, nil,
 		{budget = 0, unit = unit, floor = asks.reservation(cleric, LEATHER)}).sells, LEATHER)
 	assert(leather_row and leather_row.price > 3 * price / lot, leather_row and leather_row.price)
+	-- A villager in reach asking little for its spare leather lowers what flesh fetches.
+	local tanner = {_id = "lw-1", _profession = "leatherworker", name = "mobs_mc:villager",
+		_villages_belongings = {[LEATHER] = 6}, _villages_asks = {[LEATHER] = 0.25}}
+	nearby_objects = {{get_luaentity = function() return tanner end}}
+	view.surplus[LEATHER] = 6
+	local tanner_ask = asks.ask(tanner, LEATHER, view)
+	assert(tanner_ask < prices.price(nil, LEATHER))
+	local cheap_unit = window.flesh_unit(window.leather_price(prices.price(nil, LEATHER), {}, {tanner_ask}), pouch[FLESH])
+	local cheap_lot, cheap_price = window.lot(cheap_unit, false)
+	local budget_before, flesh_before = cleric._budget, pouch[FLESH]
+	cleric._budget = cheap_price
+	handlers.fields(player, window.FORMNAME, {["buy_all_" .. index] = true})
+	assert(pouch[FLESH] == flesh_before + cheap_lot and cleric._budget == 0,
+		string.format("bought %d at the tanner's price", pouch[FLESH] - flesh_before))
+	assert(cheap_lot > lot, "more flesh for an emerald")
+	possessions.take(cleric, FLESH, cheap_lot)
+	cleric._budget = budget_before
+	nearby_objects, view.surplus[LEATHER] = {}, nil
 	-- Honoured at a master cleric: pearls (8 a day at level 5) and bottles o' enchanting.
 	rep = 60
 	local function find(rows, id)
