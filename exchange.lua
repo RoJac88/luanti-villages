@@ -161,12 +161,14 @@ function M.quote(seller, seller_view, buyer, buyer_view, item, wanted, from, rat
 	local stock = spare(seller, seller_view, from)
 	if reserve then stock = math.min(stock, possessions.count(seller, from) - reserve) end
 	local to_buyer = buyer_view.value(item)
+	-- What the buyer may spend on it: a Builder keeps a food reserve (possessions.budget).
+	local budget = possessions.budget(buyer, item)
 	local source_value = seller_view.value(from)
 	local to_seller = source_value and source_value / ratio
 	if stock <= 0 or not to_buyer then return nil end
 	local unit = M.asking(seller, buyer, item, seller_view,
 		from ~= item and {from = from, to = item, ratio = ratio} or nil,
-		math.min(to_buyer, possessions.emeralds(buyer)))
+		math.min(to_buyer, budget))
 	local asked = unit ~= nil
 	-- Its value with no money in it: a buyer too poor to value the item at the ask in
 	-- emeralds may still swap goods for it (the money factor, ticket 21a).
@@ -185,8 +187,8 @@ function M.quote(seller, seller_view, buyer, buyer_view, item, wanted, from, rat
 	local available = goods_mod.yield({ratio = ratio, takes = takes}, math.max(stock, 0))
 	local count = math.min(wanted, available)
 	-- No more than its emeralds pay for (unless it barters, below, for the whole lot).
-	local affordable = math.floor(possessions.emeralds(buyer) / unit)
-	if affordable >= 1 and count * unit > possessions.emeralds(buyer) then count = affordable end
+	local affordable = math.floor(budget / unit)
+	if affordable >= 1 and count * unit > budget then count = affordable end
 	if count * unit < MIN_SALE then count = math.min(math.ceil(MIN_SALE / unit), available) end
 	if available < 1 then return nil end
 	-- A converted sale hands over whole sources, `takes` at a time.
@@ -199,7 +201,7 @@ function M.quote(seller, seller_view, buyer, buyer_view, item, wanted, from, rat
 	local floor = asked and 0 or count * to_seller
 	local trade
 	local pay = math.max(math.floor(value + 0.5), 1)
-	if pay <= worth_to_buyer and pay >= floor and possessions.emeralds(buyer) >= pay then
+	if pay <= worth_to_buyer and pay >= floor and budget >= pay then
 		trade = {pay = pay}
 	else
 		local goods, goods_count = barter(buyer, buyer_view, seller_view, value, real_worth)
@@ -234,6 +236,7 @@ function M.settle(trade)
 	if trade.pay then
 		possessions.take(buyer, EMERALD, trade.pay)
 		possessions.add(seller, EMERALD, trade.pay)
+		possessions.earn(seller, trade.pay)
 		tally.paid(buyer, trade.pay)
 		show(buyer, seller, EMERALD)
 		price = trade.pay .. " emerald(s)"

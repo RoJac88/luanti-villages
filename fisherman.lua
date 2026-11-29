@@ -15,6 +15,9 @@
 -- sells them to the butcher, who cooks fish (recipes.lua). Cod an older barrel holds (it
 -- went there for the keeper, who no longer fetches it) comes back into its belongings as
 -- there is room, and emeralds left in the barrel go in its belongings too.
+--
+-- A day with no pond in reach is noted (`_villages_no_water`), and a fisherman labouring
+-- that day (production.lua's idle_today: no pond, or a catch nobody buys) starts no trip.
 local core = minetest
 local common = dofile(core.get_modpath("living_villages") .. "/common.lua")
 local cells = dofile(core.get_modpath("living_villages") .. "/cells.lua")
@@ -238,6 +241,16 @@ local function nearest_water(self)
 	return best
 end
 
+-- Labouring today (production.lua's idle_today: no pond in reach, or a catch unsold).
+local function today()
+	return core.get_day_count and core.get_day_count() or 0
+end
+
+local function labouring(self)
+	local idle = self._villages_idle
+	return idle and idle.idle and idle.day == today()
+end
+
 -- A short-lived bobber, a couple of nodes out from the stand toward the
 -- water tile that anchored the trip. Not mcl_fishing:bobber_entity -- its
 -- on_step is player-coupled -- but its texture is the game's own asset.
@@ -429,7 +442,11 @@ local function land_catch(self)
 	local inv = barrel_inventory(self)
 	if inv then
 		local pay = count_in(inv, EMERALD)
-		if pay > 0 then possessions.add(self, EMERALD, inv:remove_item("main", EMERALD .. " " .. pay):get_count()) end
+		if pay > 0 then
+			local got = inv:remove_item("main", EMERALD .. " " .. pay):get_count()
+			possessions.add(self, EMERALD, got)
+			possessions.earn(self, got)
+		end
 	end
 	-- Cod a barrel still holds from before (the keeper no longer fetches it) comes back
 	-- into its belongings as there is room.
@@ -559,8 +576,11 @@ local function install(def)
 						self._villages_fish_target = nil
 						self._villages_fish_route = nil
 					end
-				elseif has_barrel(self) and core.get_gametime() >= (self._villages_fish_next or 0) then
+				elseif has_barrel(self) and core.get_gametime() >= (self._villages_fish_next or 0)
+					and not labouring(self) then
 					local water = nearest_water(self)
+					-- No pond in reach today: production.lua's idle_today has it labour.
+					self._villages_no_water = not water and today() or nil
 					if water then
 						-- Keep the target even if gopath fails to start: navigation.lua
 						-- already recorded a retry route with its own backoff, and the

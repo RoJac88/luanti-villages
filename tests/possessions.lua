@@ -428,7 +428,9 @@ local kim_had = possessions.emeralds(kim)
 kim_at = {x = 520, y = 0, z = 0}
 assert(possessions.collect_stash_emeralds(kim) == 0, "too far")
 kim_at = {x = 501, y = 0, z = 0}
+local earned_before = possessions.earned(kim)
 assert(possessions.collect_stash_emeralds(kim) == 30 and larder["mcl_core:emerald"] == 0)
+assert(possessions.earned(kim) == earned_before + 30, "pay collected from its stash is earned")
 assert(possessions.emeralds(kim) == kim_had + 30)
 assert(possessions.collect_stash_emeralds(kim) == 0, "nothing left")
 -- take_held: belongings first, then the stash from anywhere (production.lua).
@@ -640,6 +642,19 @@ do
 	assert(possessions.pick_up(kid, stack("mcl_core:emerald", 3)):get_count() == 3 and possessions.emeralds(kid) == 0)
 	assert(possessions.pick_up(ida, stack("mcl_core:emeraldblock", 1)):get_count() == 1, "the block stays")
 	assert(possessions.pick_up(ida, stack("mcl_farming:bread", 1)) == nil, "food is vanilla's")
+end
+
+-- Earnings and budgets (LongTown, 2026-11-28): only positive amounts count; anyone but a
+-- Builder may spend all its emeralds, a Builder all but its reserve unless on food.
+do
+	local e = {_villages_belongings = {["mcl_core:emerald"] = 500}}
+	possessions.earn(e, 10); possessions.earn(e, 0); possessions.earn(e, -5)
+	assert(possessions.earned(e) == 10)
+	assert(possessions.budget(e, "mcl_core:cobble") == 500 and possessions.budget(e) == 500)
+	e._villages_builder = true
+	assert(possessions.budget(e, "mcl_core:cobble") < 500 and possessions.budget(e, "mcl_farming:bread") == 500)
+	e._villages_belongings["mcl_core:emerald"] = 1
+	assert(possessions.budget(e, "mcl_core:cobble") == 0, "never below nothing")
 end
 
 print("possessions.lua: ok")

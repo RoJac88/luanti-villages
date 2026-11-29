@@ -431,6 +431,30 @@ do
 	assert(production.idle_today(smith({_id = "f1", _profession = "farmer"})) == false)
 	-- Nor a shepherd, though it now dyes wool (19h): its flock is its work.
 	assert(production.idle_today(smith({_id = "s1", _profession = "shepherd"})) == false)
+
+	-- A fisherman whose fishing does not pay labours (LongTown, 2026-11-28): with no pond in
+	-- reach today, or holding FISH_GLUT of the fish the butcher cooks. Pufferfish never
+	-- sell, so they do not count.
+	local fisher = smith({_id = "fia-fisher", _profession = "fisherman"})
+	assert(production.idle_today(fisher) == false, "fish to catch, water in reach")
+	local wet = smith({_id = "fib-fisher", _profession = "fisherman", _villages_no_water = day})
+	assert(production.idle_today(wet) == true)
+	assert(logs[#logs]:find("fib%-fi %(fisherman%) has no pond in reach and labours"), logs[#logs])
+	local stale = smith({_id = "fic-fisher", _profession = "fisherman", _villages_no_water = day - 1})
+	assert(production.idle_today(stale) == false, "yesterday's dry day is tried again")
+	local full = smith({_id = "fid-fisher", _profession = "fisherman"})
+	possessions.add(full, "mcl_fishing:fish_raw", 20)
+	possessions.add(full, "mcl_fishing:salmon_raw", 12)
+	assert(production.idle_today(full) == true and logs[#logs]:find("32 fish unsold"), logs[#logs])
+	local puffy = smith({_id = "fie-fisher", _profession = "fisherman"})
+	possessions.add(puffy, "mcl_fishing:pufferfish_raw", 64)
+	assert(production.idle_today(puffy) == false, "pufferfish are not a glut")
+	-- Sold down, it goes back to fishing at the next look.
+	possessions.take(full, "mcl_fishing:fish_raw", 10)
+	local saved_now2 = now
+	now = now + production.IDLE_RECHECK
+	assert(production.idle_today(full) == false and logs[#logs]:find("goes back to fishing"), logs[#logs])
+	now = saved_now2
 	time = saved
 end
 
