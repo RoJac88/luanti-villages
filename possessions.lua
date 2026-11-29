@@ -442,6 +442,7 @@ function M.collect_stash_emeralds(self, reach)
 	end
 	if taken > 0 then
 		M.add(self, EMERALD, taken)
+		M.earn(self, taken)
 		core.log("action", string.format("[living_villages] villager %s collected %d emerald(s) from its stash at %s",
 			tostring(self._id):sub(1, 6), taken, core.pos_to_string(stash)))
 	end
@@ -771,6 +772,34 @@ end
 function M.trade_key(self)
 	return (self._villages_keeper and "keeper") or (self._villages_builder and "builder")
 		or (self._villages_alchemist and "alchemist") or self._profession
+end
+
+-- What it earned (LongTown, 2026-11-28): a running total in `_villages_earned` of the
+-- emeralds its goods and work brought in, a sale in person (exchange.lua) or the pay left
+-- in its stash, farm chest or barrel as it collects it. Rent is billed against it
+-- (rent.lua), so a tenant living on alms pays none. Alms, donations and gifts are not
+-- earnings.
+function M.earn(self, amount)
+	if amount and amount > 0 then self._villages_earned = (self._villages_earned or 0) + amount end
+end
+
+function M.earned(self)
+	return self._villages_earned or 0
+end
+
+-- A Builder keeps BUILDER_RESERVE dinners (at its dinner scale) back from what it spends
+-- on anything but food (LongTown, 2026-11-28): it spent its purse, its rent and its alms
+-- on materials, 1,711 emeralds in 20 days, and ate on alms at every service.
+local BUILDER_RESERVE = 4
+M.BUILDER_RESERVE = BUILDER_RESERVE
+
+-- What it may spend on `item`: its emeralds, less a Builder's reserve unless `item` is
+-- food (nil item: not food).
+function M.budget(self, item)
+	local emeralds = M.emeralds(self)
+	if not self._villages_builder or (item and goods.category_of(item) == "food") then return emeralds end
+	local reserve = math.ceil(BUILDER_RESERVE * ledger.DINNER * dinner.scale(self))
+	return math.max(emeralds - reserve, 0)
 end
 
 -- Its own emeralds, for the money factor (ledger.lambda, ticket 21a): a porter's purse

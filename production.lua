@@ -66,6 +66,10 @@ local wants = dofile(core.get_modpath("living_villages") .. "/wants.lua")
 local DEFAULT_CRAFT_SECONDS = 120
 -- Seconds of game time between an idle crafter's looks for something to make again.
 local IDLE_RECHECK = 60
+-- A fisherman holding this many of the fish the butcher cooks (belongings and stash) has
+-- a catch nobody is buying: two days at KEEP_COD (fisherman.lua).
+local FISH_GLUT = 32
+local SOLD_FISH = {"mcl_fishing:fish_raw", "mcl_fishing:salmon_raw"}
 local JOBSITE_REACH = 3
 local STEP_SECONDS = 5
 -- How often a labourer waiting looks again for the labour recipe to buy for.
@@ -403,8 +407,40 @@ end
 -- nitwit does (labour.lua), keeping its profession and jobsite. Asked again each day in
 -- the work stage, so goods that came in overnight bring it back to its jobsite.
 -- `_villages_idle` holds the day and the answer.
+-- A fisherman whose fishing does not pay (LongTown, 2026-11-28): one found no pond in
+-- reach (fisherman.lua notes `_villages_no_water` on the day), or it holds FISH_GLUT of
+-- the fish the butcher cooks, a catch nobody buys. Two fishermen with no pond caught
+-- nothing in 20 days and two with one sold 100 emeralds of fish; all four lived on alms.
+-- It labours that day, asked again every IDLE_RECHECK, as an idle crafter does.
+local function fisherman_idle(self, day, now)
+	local idle = self._villages_idle
+	if idle and idle.day == day and now - (idle.at or 0) < IDLE_RECHECK then return idle.idle end
+	local why
+	if self._villages_no_water == day then
+		why = "no pond in reach"
+	else
+		local held, fish = possessions.held(self), 0
+		for _, item in ipairs(SOLD_FISH) do fish = fish + (held[item] or 0) end
+		if fish >= FISH_GLUT then why = fish .. " fish unsold" end
+	end
+	local was = idle and idle.day == day and idle.idle
+	self._villages_idle = {day = day, idle = why ~= nil, at = now}
+	if why and not was then
+		core.log("action", string.format("[living_villages] production: villager %s (fisherman) has %s and labours",
+			short_id(self), why))
+	elseif not why and was then
+		core.log("action", string.format("[living_villages] production: villager %s (fisherman) goes back to fishing",
+			short_id(self)))
+	end
+	return why ~= nil
+end
+
 function M.idle_today(self)
 	if self.child or not self._id or not self._jobsite or self._villages_woodcutter then return false end
+	if self._profession == "fisherman" then
+		if common.schedule_stage(nil, self) ~= "work" then return false end
+		return fisherman_idle(self, core.get_day_count(), core.get_gametime and core.get_gametime() or 0)
+	end
 	-- A shepherd's flock is its work: dyeing is a side line, never a reason to labour. An
 	-- alchemist waits at its stand for stone and logs (ticket 20).
 	if self._profession == "shepherd" or self._villages_alchemist then return false end

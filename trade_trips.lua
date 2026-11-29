@@ -180,7 +180,7 @@ function M.plan(self, view, heard, from)
 					and (not entry.keeper_only or self._villages_keeper)
 					and (entry.price or 0) <= value and not is_skipped(self, entry.who, item)
 					and vector.distance(from, entry.home) <= TRIP_RADIUS
-					and (M.terms(need, entry.count or 0, value, entry.price or 0, possessions.emeralds(self))
+					and (M.terms(need, entry.count or 0, value, entry.price or 0, possessions.budget(self, item))
 						or log_short(self, entry, need, value)) then
 					local distance = vector.distance(from, entry.home)
 					-- What it could bring back (ticket 50): no more than the seller was heard to
@@ -296,7 +296,7 @@ end
 -- What it may spend and its value for the item, for its own trip or a client's.
 local function budget_and_value(self, trip)
 	if trip.client then return trip.client.purse - (trip.spent or 0), trip.client.value end
-	return possessions.emeralds(self), possessions.assess(self).value(trip.item) or 0
+	return possessions.budget(self, trip.item), possessions.assess(self).value(trip.item) or 0
 end
 
 -- Buys from the stash. Returns how many it bought, and with none why not.
@@ -323,7 +323,7 @@ function M.buy_from_stash(self, trip, chest)
 		if not pay or pay > budget then count = nil end
 		item, taking = trip.from, count and goods_mod.sources_for(conversion, count)
 	end
-	if not count or possessions.emeralds(self) < pay then
+	if not count or budget < pay then
 		return 0, string.format("stash holds %d%s, %d wanted, worth %.2f each to it, asked %.2f, budget %d", held,
 			conversion and (" from " .. trip.from) or "", want, value, trip.price, budget)
 	end

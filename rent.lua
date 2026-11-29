@@ -23,6 +23,10 @@
 --   errand finds them) hold more than the Builder's purse (builder_market.PURSE): a Builder
 --   with nothing to buy took 153 of the 786 paid into its chest, and the rest left the
 --   village's money. The clock runs on unbilled, as with no landlord.
+-- * From earnings (LongTown, 2026-11-28). A period's bill is at most EARNED_SHARE of what
+--   the tenant earned since its last bill (possessions.earned: sales and the pay collected
+--   from its stash, farm chest or barrel). Four fishermen who sold almost nothing paid
+--   133 to 232 rent each over 20 days out of their alms, so alms went round to the bench.
 -- * Arrears. Up to RENT_CAP; past that, forgiven and logged. No eviction. A tenant pays
 --   only from emeralds above DINNER (meal.lua's VILLAGER_PRICE), so it eats first.
 -- * Paying. settle(members), when a conversation runs its time and before its trades:
@@ -63,10 +67,11 @@ local LANDLORD = "villages_landlord"
 local BENCH = "living_villages:builder_block"
 local EMERALD = "mcl_core:emerald"
 local FOOD_PRODUCERS = {farmer = true, fisherman = true}
+local EARNED_SHARE = 0.5
 
 local M = {
 	RENT = RENT, RENT_DAYS = RENT_DAYS, RENT_CAP = RENT_CAP, DINNER = DINNER, LANDLORD = LANDLORD,
-	VILLAGE_RADIUS = VILLAGE_RADIUS, PURSE = PURSE,
+	VILLAGE_RADIUS = VILLAGE_RADIUS, PURSE = PURSE, EARNED_SHARE = EARNED_SHARE,
 }
 
 local benches, keeper_beds = {}, {}
@@ -172,9 +177,10 @@ function M.accrue(self)
 		return rent and rent.owed or 0
 	end
 	if not rent then
-		rent = {owed = 0, at = now}
+		rent = {owed = 0, at = now, earned = possessions.earned(self)}
 		self._villages_rent = rent
 	end
+	rent.earned = rent.earned or possessions.earned(self)
 	rent.bench = vector.new(bench)
 	local period = RENT_DAYS * day
 	local due = math.floor((now - rent.at) / period)
@@ -187,7 +193,16 @@ function M.accrue(self)
 			return rent.owed
 		end
 		local cap = M.cap(self)
-		rent.owed = rent.owed + due * M.rent(self)
+		local earned = possessions.earned(self) - rent.earned
+		rent.earned = possessions.earned(self)
+		local bill = due * M.rent(self)
+		local allowed = math.floor(EARNED_SHARE * math.max(earned, 0))
+		if allowed < bill then
+			log("villager %s billed %d of %d rent: it earned %d since its last bill", short_id(self._id), allowed, bill,
+				earned)
+			bill = allowed
+		end
+		rent.owed = rent.owed + bill
 		log("villager %s now owes %d rent to the bench at %s", short_id(self._id), math.min(rent.owed, cap),
 			core.pos_to_string(bench))
 		if rent.owed > cap then

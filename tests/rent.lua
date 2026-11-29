@@ -131,7 +131,12 @@ local function villager(id, at, fields)
 	return v
 end
 local function emeralds(v) return possessions.emeralds(v) end
-local function work(v, seconds) v._villages_econ_clock = clock.read(v) + seconds end
+-- Time at work, and what it earned meanwhile: plenty unless `earned` says (rent is billed
+-- against earnings, LongTown 2026-11-28).
+local function work(v, seconds, earned)
+	v._villages_econ_clock = clock.read(v) + seconds
+	possessions.earn(v, earned or 100000)
+end
 
 -- A Builder's bench, claimed, with a chest beside it; the Builder noted it.
 local bench = place({x = 0, y = 1, z = 0}, "living_villages:builder_block")
@@ -284,5 +289,27 @@ assert(rent.accrue(tom) == S, "billed again once the chest is taken down")
 settings.living_villages_economy = false
 assert(rent.settle({fay, bob}) == 0)
 settings.living_villages_economy = nil
+
+-- Rent from earnings (LongTown, 2026-11-28): a period's bill is at most EARNED_SHARE of
+-- what the tenant earned since its last bill. Four fishermen who sold almost nothing paid
+-- their rent out of alms.
+do
+	local fin = villager("fin-fisher", {x = 10, y = 1, z = 0}, {_profession = "fisherman",
+		_villages_belongings = {[EMERALD] = 4 * S}})
+	assert(rent.landlord(fin), "a fisherman is a tenant")
+	rent.accrue(fin)
+	work(fin, PERIOD, 0)
+	assert(rent.accrue(fin) == 0, "nothing earned, nothing billed")
+	local noted = false
+	for _, line in ipairs(logs) do
+		if line:find("fin%-fi billed 0 of " .. rent.RENT .. " rent: it earned 0") then noted = true end
+	end
+	assert(noted, "the cap is logged")
+	work(fin, PERIOD, 10)
+	assert(rent.accrue(fin) == math.floor(10 * rent.EARNED_SHARE), "half of what it earned")
+	local owed = rent.accrue(fin)
+	work(fin, PERIOD, 10 * rent.RENT)
+	assert(rent.accrue(fin) == math.min(owed + rent.RENT, rent.RENT_CAP), "earning enough, the full rent")
+end
 
 print("rent: ok")

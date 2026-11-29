@@ -343,7 +343,10 @@ local function collect_pay(self, pos)
 	local count = stock.chest_count(pos, EMERALD)
 	if count == 0 then return 0 end
 	local moved = core.get_meta(pos):get_inventory():remove_item("main", EMERALD .. " " .. count):get_count()
-	if moved > 0 then possessions.add(self, EMERALD, moved) end
+	if moved > 0 then
+		possessions.add(self, EMERALD, moved)
+		possessions.earn(self, moved)
+	end
 	return moved
 end
 

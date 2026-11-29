@@ -141,16 +141,25 @@ local diner2 = villager("diner2", {["mcl_core:emerald"] = 5}, {_villages_food = 
 assert(#exchange.exchange({baker2, diner2}) == 0 and count(baker2, "mcl_farming:bread") == 20)
 
 -- A buyer short of emeralds for the whole lot buys what its emeralds pay for: a Builder
--- with one vanilla emerald (64), short of 34 cobble, from a quarrier with 64.
+-- with one vanilla emerald (64) past its food reserve (possessions.budget), short of 34
+-- cobble, from a quarrier with 64. The reserve stays (LongTown, 2026-11-28).
 do
 	local quarrier = villager("qa", {["mcl_core:cobble"] = 64})
-	local builder = villager("bu", {["mcl_core:emerald"] = 64},
+	local probe = {_villages_builder = true, _villages_belongings = {["mcl_core:emerald"] = 1000}}
+	local reserve = 1000 - possessions.budget(probe, "mcl_core:cobble")
+	assert(reserve > 0 and possessions.budget(probe, "mcl_farming:bread") == 1000, "food is not held back")
+	local builder = villager("bu", {["mcl_core:emerald"] = 64 + reserve},
 		{_villages_builder = true, _profession = "mason", _villages_builder_wants = {["mcl_core:cobble"] = 34}})
 	local offer = exchange.offer(quarrier, possessions.assess(quarrier), builder, possessions.assess(builder))
 	assert(offer and offer.item == "mcl_core:cobble" and offer.pay <= 64 and offer.pay > 48, "its emeralds' worth")
 	assert(offer.count > 1 and offer.count < 34, offer.count)
 	assert(exchange.settle(offer) and count(builder, "mcl_core:cobble") == offer.count
-		and count(builder, "mcl_core:emerald") == 64 - offer.pay)
+		and count(builder, "mcl_core:emerald") == 64 + reserve - offer.pay)
+	-- At its reserve it buys no materials.
+	local broke = villager("bu2", {["mcl_core:emerald"] = reserve},
+		{_villages_builder = true, _profession = "mason", _villages_builder_wants = {["mcl_core:cobble"] = 34}})
+	local none = exchange.offer(quarrier, possessions.assess(quarrier), broke, possessions.assess(broke))
+	assert(not none or not none.pay, "no emeralds spent past the reserve")
 end
 
 -- At the economy's scale a few cheap goods make a sale (runs 34 to 36 found 4 coal and a
