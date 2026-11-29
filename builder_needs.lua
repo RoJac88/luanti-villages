@@ -127,6 +127,48 @@ function M.food_urgent(food)
 	return hungry >= M.FOOD_MIN and hungry >= food.adults * M.FOOD_SHARE
 end
 
+-- Whether a project chosen for `need` is still wanted, for a Builder looking again before it
+-- has built any of it (builder.lua's reconsider). A house is still wanted with one bed free,
+-- so that one death does not turn it out. Like decide, it wants a building in the
+-- schematic table that answers the need. A need it has no test for, or "mix", holds.
+M.HOUSE_SLACK = 1
+local function any_listed(schematic_table, names)
+	for k, v in pairs(names) do
+		if listed(schematic_table, type(k) == "string" and k or v) then return true end
+	end
+	return false
+end
+
+function M.holds(survey, need, schematic_table)
+	local skip = survey.skip or {}
+	if skip[need] then return false end
+	local free = count_free(survey.beds or {})
+	local houses = any_listed(schematic_table, M.HOUSES)
+	if need == "bedless" then return houses and ((survey.bedless or 0) > 0 or free <= M.HOUSE_SLACK) end
+	if need == "full" then return houses and free <= M.HOUSE_SLACK end
+	if need == "food" then
+		return M.food_urgent(survey.food) and ((survey.free_by_profession or {}).farmer or 0) == 0
+			and any_listed(schematic_table, M.FOOD)
+	end
+	if need == "goods" then return survey.gap ~= nil end
+	if need == "stone" then return survey.stone_short and (survey.generators or 0) == 0 or false end
+	if need == "jobs" then return (survey.idle or 0) > (survey.free_jobs or 0) end
+	for _, kind in ipairs(M.CIVIC) do
+		if kind.need == need then
+			return listed(schematic_table, kind.building) and M.civic_gap(survey.civic_beds or survey.beds or {}, (survey.civic or {})[need] or {}, kind.reach) ~= nil
+		end
+	end
+	return true
+end
+
+-- The order decide weighs needs in: a lower rank comes first.
+M.RANK = {bedless = 1, food = 2, full = 3, tavern = 4, bell = 4, church = 4, goods = 5, stone = 6, jobs = 7, mix = 8}
+
+-- Whether need `a` comes before need `b` in decide.
+function M.outranks(a, b)
+	return (M.RANK[a] or 8) < (M.RANK[b] or 8)
+end
+
 local function plural(n, one, many)
 	return n .. " " .. (n == 1 and one or many)
 end

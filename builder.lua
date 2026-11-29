@@ -33,6 +33,11 @@
 -- greenhouse chosen while villagers went hungry was still its project, and "hungry" its
 -- reason, 80 days later with no one hungry: each time its site went bad (11 times) it found
 -- another for the same greenhouse. A player's order is never dropped this way.
+-- A project whose own need still holds (builder_needs.holds) stays unless a need that comes
+-- before it now leads, and a need whose site search failed in the last SITE_FAILED_SECONDS
+-- is passed over. There, after one death freed a bed, a small house was dropped for a tavern
+-- no site could be found for, then a church, then a greenhouse, and taken up again 35 minutes
+-- later when the bed was filled.
 --
 -- Like a farmer, it works out of range of vanilla's commute: while it has work to do
 -- activity_override answers for it, and its trips use the farm trip's fields, which
@@ -64,6 +69,8 @@ local PROJECT = "villages_project"
 -- Needs (builder_needs.lua) given up on for a while, need or building -> game time: a tavern,
 -- bell or church with no site near the beds it should serve, a lamp with none away from lamps.
 local SKIP_NEEDS = "villages_skip_needs"
+-- Needs whose site search failed, and when: {need or building = gametime} (see reconsider).
+local SITE_FAILED = "villages_site_failed"
 
 -- A villager whose bed is this near a free bench takes it at once, ahead of any other
 -- job, since job_seek.lua might otherwise send it to another block nearer its bed.
@@ -83,6 +90,8 @@ local DEFER_SECONDS = 10
 -- Walks to a site before giving up on one it has never reached, and how long it then keeps away.
 local SITE_ATTEMPTS = 5
 local AVOID_SECONDS = 1800
+-- How long reconsider keeps passing over a need whose site search failed.
+local SITE_FAILED_SECONDS = 4 * AVOID_SECONDS
 local DEFAULT_CAPACITY = 256
 -- Four blocks a second. Game time is whole seconds and it works once a second, so a block due
 -- before the next second goes in on the same turn (MAX_PER_TURN).
@@ -91,7 +100,7 @@ local MAX_PER_TURN = 4
 local SITE_RETRY_SECONDS = 60
 -- How often a project nothing has been built of is checked against what the village needs.
 local RECONSIDER_SECONDS = 600
-M.RECONSIDER_SECONDS = RECONSIDER_SECONDS
+M.RECONSIDER_SECONDS, M.SITE_FAILED_SECONDS = RECONSIDER_SECONDS, SITE_FAILED_SECONDS
 local VILLAGE_RADIUS = 128
 local DEFAULT_CHEST_RADIUS = 32
 local BUY_DISTANCE = 10
@@ -465,6 +474,21 @@ local function skip_need(bench, need, now)
 	end
 	skip[need] = now + AVOID_SECONDS
 	meta:set_string(SKIP_NEEDS, core.serialize(skip))
+	local failed = core.deserialize(meta:get_string(SITE_FAILED)) or {}
+	for name, at in pairs(failed) do
+		if at + SITE_FAILED_SECONDS <= now then failed[name] = nil end
+	end
+	failed[need] = now
+	meta:set_string(SITE_FAILED, core.serialize(failed))
+end
+
+-- Needs whose site search failed within SITE_FAILED_SECONDS: {need or building = true}.
+local function failed_needs(bench, now)
+	local failed = {}
+	for need, at in pairs(core.deserialize(core.get_meta(bench):get_string(SITE_FAILED)) or {}) do
+		if at + SITE_FAILED_SECONDS > now then failed[need] = true end
+	end
+	return failed
 end
 
 -- Whether the village is short of what a quarry makes: in the news its Builder heard, or
@@ -487,7 +511,7 @@ end
 local SURVEY_SECONDS = 60
 local SURVEY_HEIGHT = 32
 local surveys = {}
-local function next_need(bench)
+local function next_need(bench, also_skip)
 	local now = core.get_gametime()
 	local key = pos_key(bench)
 	local cached = surveys[key]
@@ -506,9 +530,10 @@ local function next_need(bench)
 		surveys[key] = {at = now, survey = survey}
 	end
 	survey.skip = skipped_needs(bench, now)
+	for need in pairs(also_skip or {}) do survey.skip[need] = true end
 	local record = village_index and village_index.read_village(bench, VILLAGE_RADIUS)
 	local settlements = rawget(_G, "settlements")
-	return needs.decide(survey, record, settlements and settlements.schematic_table, totals_of_buildings(), census)
+	return needs.decide(survey, record, settlements and settlements.schematic_table, totals_of_buildings(), census), survey
 end
 
 -- What the default mode could build, for the bench's Default tab: {rows, reason}. A row is
@@ -727,13 +752,19 @@ local function reconsider(self, session, bench, project, now)
 	session.reconsider_at = session.reconsider_at or now + RECONSIDER_SECONDS
 	if now < session.reconsider_at then return project end
 	session.reconsider_at = now + RECONSIDER_SECONDS
-	local need = next_need(bench)
+	local need, survey = next_need(bench, failed_needs(bench, core.get_gametime()))
 	if need and need.building == project.building then
 		if need.reason ~= project.reason or need.need ~= project.need then
 			project.reason, project.need = need.reason, need.need
 			project.near, project.within, project.keep_away = need.near, need.within, need.keep_away
 			save_project(bench, project)
 		end
+		return project
+	end
+	-- Still wanted, and nothing that comes before it: it stays.
+	local settlements = rawget(_G, "settlements")
+	if project.need and survey and needs.holds(survey, project.need, settlements and settlements.schematic_table)
+		and not (need and needs.outranks(need.need, project.need)) then
 		return project
 	end
 	core.log("action", string.format("[living_villages] builder %s drops its %s (%s): the village now needs %s",

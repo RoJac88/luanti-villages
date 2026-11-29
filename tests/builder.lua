@@ -434,6 +434,20 @@ do
 	world.now = world.now + builder.RECONSIDER_SECONDS
 	advance(entity, 6)
 	assert(builder.load_project(BENCH_POS).building == "tower")
+
+	-- One whose own need still holds stays when nothing that comes before it leads (LongTown,
+	-- 2026-11-29: a small house dropped for a tavern with no site after one death freed a bed).
+	world.meta(BENCH_POS).fields.villages_project = core.serialize({state = "requires_materials", building = "tower",
+		need = "jobs", reason = "3 villagers have no job", pos = {x = 20, y = 0, z = 20}, rotat = "0"})
+	world.now = world.now + builder.RECONSIDER_SECONDS
+	advance(entity, 6)
+	assert(builder.load_project(BENCH_POS).building == "tower", "kept while its need holds")
+	-- Not once a site search for that need has failed lately.
+	world.meta(BENCH_POS).fields.villages_site_failed = core.serialize({jobs = world.now})
+	world.now = world.now + builder.RECONSIDER_SECONDS
+	advance(entity, 6)
+	local after = builder.load_project(BENCH_POS)
+	assert(not after or after.building == "hut", after and after.building)
 end
 
 -- A second bench does not take the first one's site, unless that bench has gone.
