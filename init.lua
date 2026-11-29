@@ -14,6 +14,7 @@ local parish_deaths = dofile(core.get_modpath("living_villages") .. "/parish_dea
 local food = dofile(core.get_modpath("living_villages") .. "/food.lua")
 local parish_report = dofile(core.get_modpath("living_villages") .. "/parish_report.lua")
 local builder_climb = dofile(core.get_modpath("living_villages") .. "/builder_climb.lua")
+local golem_summon = dofile(core.get_modpath("living_villages") .. "/golem_summon.lua")
 -- core.register_entity requires the loading mod's own name-prefix context
 -- (register.lua's check_modname_prefix reads core.get_current_modname()),
 -- which is only valid during a mod's own normal load -- not from inside the
@@ -653,6 +654,8 @@ core.register_on_mods_loaded(function()
 				-- physics/motion steps in on_step run before do_custom either
 				-- way and can still nudge the villager.
 				tick_visual(self)
+				-- A night's sleep, which golem summoning asks for (golem_summon.lua).
+				golem_summon.slept(self)
 				local pos, yaw = sleep_position(bed, node)
 				self.object:set_pos(pos)
 				self.object:set_velocity(vector.zero())
@@ -794,6 +797,10 @@ core.register_on_mods_loaded(function()
 	local gossip = dofile(core.get_modpath("living_villages") .. "/gossip.lua")
 	gossip.install(def, core.registered_entities["mobs_mc:iron_golem"], core.registered_entities["mobs_mc:villager_zombie"])
 	mark("gossip")
+	-- Java's golem summoning in place of vanilla's (golem_summon.lua). After gossip, so a
+	-- hit it notes is the one gossip lets through.
+	golem_summon.install(def)
+	mark("golem_summon")
 	-- With the economy on, the mod's own trade window in place of vanilla's (ticket 14).
 	-- Installed after gossip so it decides first on a right-click.
 	dofile(core.get_modpath("living_villages") .. "/trade_window.lua").install(def, {
@@ -833,7 +840,12 @@ core.register_on_mods_loaded(function()
 		trade_trips.hire(members)
 		return made
 	end}
-	dofile(core.get_modpath("living_villages") .. "/conversation.lua").install(def, gossip, market_news, trade)
+	-- A finished conversation is Java's gossip, which can summon a golem (golem_summon.lua).
+	local talk_gossip = {exchange = function(members)
+		gossip.exchange(members)
+		golem_summon.gossiped(members)
+	end}
+	dofile(core.get_modpath("living_villages") .. "/conversation.lua").install(def, talk_gossip, market_news, trade)
 	mark("conversation")
 	-- Outermost, so it sees "walk" after everything else has had its say.
 	dofile(core.get_modpath("living_villages") .. "/wander.lua")(def)
