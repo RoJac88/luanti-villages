@@ -1,5 +1,5 @@
--- The tavern's pantry (docs/villager-economy-design.md, ticket 1): the chests within
--- RADIUS of a jukebox. Where a tavern has one, dinner is real: meal.lua serves only
+-- The tavern's pantry (docs/villager-economy-design.md, ticket 1): the jukebox's job stashes,
+-- the chests nearer it than any bed (chest_roles.lua). Where a tavern has one, dinner is real: meal.lua serves only
 -- what the pantry holds, takes each plate out of it, feeds the villager guest, and a
 -- player pays for the meal into it. The pantry is the keeper's till as well as its
 -- larder, so the emeralds stay in the world where anyone can see them.
@@ -12,10 +12,9 @@ local core = minetest
 local clock = dofile(core.get_modpath("living_villages") .. "/economy_clock.lua")
 local stock = dofile(core.get_modpath("living_villages") .. "/farm_stock.lua")
 
-local RADIUS = 6
 local EMERALD = "mcl_core:emerald"
 
-local M = {RADIUS = RADIUS, EMERALD = EMERALD}
+local M = {EMERALD = EMERALD}
 
 local function inventory(pos)
 	local inv = core.get_meta(pos):get_inventory()
@@ -27,7 +26,7 @@ end
 -- the economy is off.
 function M.chests(jukebox)
 	if not jukebox or not clock.enabled() then return nil end
-	local chests = stock.find_chests(jukebox, RADIUS)
+	local chests = stock.find_chests(jukebox)
 	if #chests == 0 then return nil end
 	return chests
 end

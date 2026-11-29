@@ -151,7 +151,7 @@ local ann = {_id = "ann", _profession = "farmer", _bed = bed, _villages_belongin
 	_villages_endowed = true, _villages_emerald_scale = 64, _villages_kit = "farmer",
 	object = {get_pos = function() return at end}}
 assert(vector.equals(possessions.claim_stash(ann), chest))
-assert(metas[key(chest)].infotext == "Stash of the farmer ann", metas[key(chest)].infotext)
+assert(metas[key(chest)].infotext == "Personal stash of the farmer ann", metas[key(chest)].infotext)
 lists[key(chest)][EMERALD] = 200
 -- Six away it is out of reach for the day's look...
 assert(possessions.collect_stash_emeralds(ann) == 0)
@@ -169,6 +169,6 @@ assert(vector.equals(possessions.claim_stash(ann), chest))
 -- The label follows its job.
 ann._profession = "fletcher"
 possessions.claim_stash(ann)
-assert(metas[key(chest)].infotext == "Stash of the fletcher ann")
+assert(metas[key(chest)].infotext == "Personal stash of the fletcher ann")
 
 print("money.lua: ok")

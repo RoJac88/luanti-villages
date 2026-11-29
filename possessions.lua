@@ -11,14 +11,14 @@
 -- profession (KITS), the first time it has one, once in its life, so taking a job away
 -- and back cannot mint more.
 --
--- The stash is the chest nearest its bed, within living_villages_stash_radius (8), that
+-- The stash is a personal stash (chest_roles.lua, ticket 50): the chest nearest its bed,
+-- within living_villages_chest_reach (8), of those nearer a bed than any work block, that
 -- no one else holds. A claim is written in the chest's meta: `villages_owner` (the
 -- villager's _id) and `villages_owner_bed` (the bed it was claimed from). It belongs to
 -- the bed, so a villager who takes a bed whose owner is gone (the bed names someone
--- else, or no one) takes the chest with what is in it. Work chests are never stashes:
--- the tavern's pantry (by a jukebox), a farm's chest (beside a composter), a Builder's
--- (by its bench). farm_stock.find_chests leaves stashes out, so farmers, Builders and
--- keepers never take from one.
+-- else, or no one) takes the chest with what is in it. A job stash (nearer a composter, the
+-- jukebox or a bench) is never a personal one, so farmers, Builders and keepers never take
+-- from one.
 --
 -- It eats what it owns (ticket 4), once a day: dinner is at the tavern (meal.lua, which
 -- marks the day in `_villages_dined_day`), and one that did not dine there (no tavern in
@@ -42,6 +42,7 @@
 local core = minetest
 local clock = dofile(core.get_modpath("living_villages") .. "/economy_clock.lua")
 local stock = dofile(core.get_modpath("living_villages") .. "/farm_stock.lua")
+local roles = dofile(core.get_modpath("living_villages") .. "/chest_roles.lua")
 local ledger = dofile(core.get_modpath("living_villages") .. "/ledger.lua")
 local food = dofile(core.get_modpath("living_villages") .. "/food.lua")
 local wants = dofile(core.get_modpath("living_villages") .. "/wants.lua")
@@ -57,8 +58,6 @@ local commission = dofile(core.get_modpath("living_villages") .. "/commission.lu
 local variety = dofile(core.get_modpath("living_villages") .. "/variety.lua")
 local premium = dofile(core.get_modpath("living_villages") .. "/premium.lua")
 
-local DEFAULT_STASH_RADIUS = 8
-local STASH_HEIGHT = 3
 local CLAIM_SECONDS = 60
 local STACK = 64
 -- What share of a labour plan's input cap it is worth at least while short (ticket 23d).
@@ -75,12 +74,6 @@ local BANNER, BANNER_DAYS = "mcl_banners:banner_item_white", 3
 -- keeper.lua's KNOWN_DAYS for dishes.
 local OFFERED_DAYS = 7
 -- Work chests, and how near their node they are.
-local PANTRY_RADIUS = 6
-local WORKSHOP_RADIUS = 6
-local JUKEBOX = "mcl_jukebox:jukebox"
-local BENCH = "living_villages:builder_block"
-local COMPOSTERS = {"mcl_composters:composter", "mcl_composters:composter_ready"}
-for level = 1, 7 do COMPOSTERS[#COMPOSTERS + 1] = "mcl_composters:composter_" .. level end
 -- It eats at or below this many points, one item at a time, best first.
 local EAT_AT = food.FULL - food.HUNGRY
 local STASH_REACH = 4
@@ -98,9 +91,6 @@ local EAT_CHECK_SECONDS = 10
 local STARVING_SPEED = 0.7
 -- Food points each parent must own: two days of food.
 local PARENT_FOOD = 8
-local DOUBLE_HALVES = {["mcl_chests:chest_left"] = true, ["mcl_chests:chest_right"] = true,
-	["mcl_chests:trapped_chest_left"] = true, ["mcl_chests:trapped_chest_right"] = true,
-	["mcl_chests:trapped_chest_on_left"] = true, ["mcl_chests:trapped_chest_on_right"] = true}
 -- What may be a stash: any chest, trapped ones too (open, a trapped chest is swapped for its
 -- `_on` node, meta and all). A player left emeralds in a trapped chest by a villager's
 -- bed to give it money and nothing came of it (ColonyFood, 2026-11-15, ticket 21a).
@@ -247,25 +237,18 @@ end
 -- The stash.
 
 local function stash_radius()
-	local value = core.settings and tonumber(core.settings:get("living_villages_stash_radius"))
-	return value or DEFAULT_STASH_RADIUS
-end
-
-local function near(pos, radius, names)
-	return #core.find_nodes_in_area(
-		{x = pos.x - radius, y = pos.y - radius, z = pos.z - radius},
-		{x = pos.x + radius, y = pos.y + radius, z = pos.z + radius}, names) > 0
+	return roles.reach()
 end
 
 -- The tavern's pantry or a farm's chest: whatever emeralds are in it are its keeper's
 -- or its farmer's (dinner money, pay for food), never a Builder's purse or a rent drop.
 function M.is_food_chest(pos)
-	return near(pos, PANTRY_RADIUS, {JUKEBOX}) or near(pos, 1, COMPOSTERS)
+	return roles.is_food(pos)
 end
 
--- A chest that does a job: the tavern's pantry, a farm's chest, a Builder's.
+-- A job stash: the tavern's pantry, a farm's chest, a Builder's (chest_roles.lua).
 function M.is_work_chest(pos)
-	return near(pos, PANTRY_RADIUS, {JUKEBOX}) or near(pos, 1, COMPOSTERS) or near(pos, WORKSHOP_RADIUS, {BENCH})
+	return roles.is_job(pos)
 end
 
 -- Whether the villager the chest names still holds the bed it was claimed from.
@@ -276,29 +259,15 @@ local function holder_present(meta)
 	return bed ~= nil and core.get_meta(bed):get_string("villager") == owner
 end
 
--- The chest and, if it is half of a double chest, its other half.
-local function halves(pos)
-	local found = {pos}
-	local node = core.get_node_or_nil(pos)
-	if node and DOUBLE_HALVES[node.name] then
-		for _, other in ipairs(core.find_nodes_in_area(vector.subtract(pos, 1), vector.add(pos, 1), STASH_NODES)) do
-			if vector.distance(other, pos) == 1 then
-				local other_node = core.get_node_or_nil(other)
-				if other_node and DOUBLE_HALVES[other_node.name] then table.insert(found, other) end
-			end
-		end
-	end
-	return found
-end
-
+local halves = roles.halves
 M.halves = halves
 
 -- What a claimed stash says when pointed at (ticket 21a), so a player can tell whose it is
--- and leave it emeralds: "Stash of the farmer 84ebb7".
+-- and leave it emeralds: "Personal stash of the farmer 84ebb7".
 local function stash_label(self)
 	local role = self._villages_keeper and "keeper" or self._villages_builder and "Builder"
 		or self._villages_alchemist and "alchemist" or tostring(self._profession or "villager")
-	return string.format("Stash of the %s %s", role:gsub("_", " "), tostring(self._id):sub(1, 6))
+	return roles.personal_label(role, self._id)
 end
 
 local function set_owner(pos, id, bed, label)
@@ -324,13 +293,20 @@ local function owned_by(pos, self)
 	return IS_STASH_NODE[node.name] == true and core.get_meta(pos):get_string(OWNER) == self._id
 end
 
+-- Whether the chest may be this bed's stash: a personal one (nearer a bed than any work
+-- block, chest_roles.lua) within reach of it. Two beds side by side share the chests by them.
+local function mine(pos, bed)
+	local role = roles.of(pos)
+	return role ~= nil and role.kind == "personal" and vector.distance(pos, bed) <= roles.reach()
+end
+
 -- The villager's stash, claiming one if it has none or its bed moved. Nil without a bed.
 function M.claim_stash(self)
 	local bed = self._bed
 	if self.child or not self._id or not bed then return nil end
 	local radius = stash_radius()
 	local current = self._villages_stash
-	if current and owned_by(current, self) and vector.distance(current, bed) <= radius * 2 then
+	if current and owned_by(current, self) and mine(current, bed) then
 		local claimed_from = core.string_to_pos(core.get_meta(current):get_string(OWNER_BED))
 		if claimed_from and vector.equals(claimed_from, bed) then
 			relabel(current, self)
@@ -339,15 +315,14 @@ function M.claim_stash(self)
 	end
 	if current and owned_by(current, self) then set_owner(current, nil, nil) end
 	self._villages_stash = nil
-	local chests = core.find_nodes_in_area(
-		{x = bed.x - radius, y = bed.y - STASH_HEIGHT, z = bed.z - radius},
-		{x = bed.x + radius, y = bed.y + STASH_HEIGHT, z = bed.z + radius}, STASH_NODES)
+	local chests = core.find_nodes_in_area({x = bed.x - radius, y = bed.y - radius, z = bed.z - radius},
+		{x = bed.x + radius, y = bed.y + radius, z = bed.z + radius}, STASH_NODES)
 	table.sort(chests, function(a, b) return vector.distance(a, bed) < vector.distance(b, bed) end)
 	for _, pos in ipairs(chests) do
 		local meta = core.get_meta(pos)
 		local owner = meta:get_string(OWNER)
 		if not core.is_protected(pos, "") and meta:get_inventory():get_size("main") > 0
-			and not M.is_work_chest(pos)
+			and mine(pos, bed)
 			and (owner == "" or owner == self._id or not holder_present(meta)) then
 			if owner ~= "" and owner ~= self._id then
 				core.log("action", string.format("[living_villages] villager %s inherits the stash at %s from %s",

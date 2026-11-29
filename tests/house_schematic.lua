@@ -41,23 +41,7 @@ local changed = load("small_house")
 changed.data[3 * 9 * 9 + 2 * 9 + 5 + 1].name = "mcl_core:wood"
 assert(not furnish(changed))
 
--- The generator's loot is taken out of a chest beside a bed; others keep theirs.
-local lists = {}
-local bed_at = {x = 0, y = 0, z = 0}
-minetest.find_node_near = function(pos, radius)
-	if math.abs(pos.x - bed_at.x) <= radius and math.abs(pos.y - bed_at.y) <= radius and math.abs(pos.z - bed_at.z) <= radius then return bed_at end
-end
-minetest.get_meta = function(pos)
-	return {get_inventory = function()
-		local list = lists[pos.x]
-		return {
-			get_size = function() return list and 27 or 0 end,
-			set_list = function(_, _, items) for k in pairs(list) do list[k] = nil end end,
-		}
-	end}
-end
-lists[1], lists[30] = {"mcl_core:diamond 2"}, {"mcl_core:diamond 2"}
-assert(house.empty_house_chest({x = 1, y = 0, z = 0}) and next(lists[1]) == nil)
-assert(not house.empty_house_chest({x = 30, y = 0, z = 0}) and lists[30][1] == "mcl_core:diamond 2")
+-- The generator's loot stays in a chest beside a bed (ticket 50): nothing wraps its fill.
+assert(house.empty_house_chest == nil)
 
 print("house_schematic.lua: ok")

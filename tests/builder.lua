@@ -340,7 +340,7 @@ do
 	-- Chests near the bench count; so does what it carries; and not one chest further.
 	world.set({x = 40, y = 1, z = 0}, CHEST)
 	support.chest(world, {x = 40, y = 1, z = 0}, CHEST, {COBBLE .. " 64"})
-	support.chest(world, {x = -14, y = 1, z = 0}, CHEST, {COBBLE .. " 20"})
+	support.chest(world, {x = -5, y = 1, z = 0}, CHEST, {COBBLE .. " 20"})
 	stock.add(entity, COBBLE, 2)
 	report = builder.report(entity)
 	for _, row in ipairs(report.rows) do rows[row.item] = row end
@@ -349,7 +349,7 @@ do
 	assert(builder.load_project(BENCH_POS).state == "requires_materials")
 
 	-- Off work nothing moves.
-	support.chest(world, {x = -14, y = 1, z = 1}, CHEST, {COBBLE .. " 10", BUCKET})
+	support.chest(world, {x = -5, y = 1, z = 1}, CHEST, {COBBLE .. " 10", BUCKET})
 	world.time = 0.9
 	advance(entity, 20)
 	assert(builder.load_project(BENCH_POS).state == "requires_materials")
@@ -511,18 +511,18 @@ do
 	assert(player.inv:contains_item("main", BUCKET))
 
 	-- A chest: it goes there, and then it is no longer lacking, so it cannot be bought again.
-	support.chest(world, {x = -14, y = 1, z = 0}, CHEST)
+	support.chest(world, {x = -5, y = 1, z = 0}, CHEST)
 	player = shopper(near, 5)
 	ok, why = builder.buy(entity, player, BUCKET)
 	assert(ok and why == "in_chest")
-	assert(stock.chest_count({x = -14, y = 1, z = 0}, BUCKET) == 1)
+	assert(stock.chest_count({x = -5, y = 1, z = 0}, BUCKET) == 1)
 	ok, why = builder.buy(entity, player, BUCKET)
 	assert(not ok and why == "not_needed")
 	assert(player.inv:contains_item("main", "mcl_core:emerald 256"), "and is not charged for it")
 
 	-- A full chest and a full player: it lands at the player's feet, not nowhere.
-	world.meta({x = -14, y = 1, z = 0}).inv:remove_item("main", BUCKET)
-	for slot = 1, 27 do world.meta({x = -14, y = 1, z = 0}).inv:set_stack("main", slot, COBBLE .. " 64") end
+	world.meta({x = -5, y = 1, z = 0}).inv:remove_item("main", BUCKET)
+	for slot = 1, 27 do world.meta({x = -5, y = 1, z = 0}).inv:set_stack("main", slot, COBBLE .. " 64") end
 	player = shopper(near, 1)
 	local real_add = player.inv.add_item
 	player.inv.add_item = function(self, list, item)
@@ -1339,7 +1339,7 @@ do
 	advance(entity)
 	advance(entity)
 	assert(builder.report(entity).state == "requires_materials")
-	support.chest(world, {x = -14, y = 1, z = 0}, CHEST, {COBBLE .. " 20"})
+	support.chest(world, {x = -5, y = 1, z = 0}, CHEST, {COBBLE .. " 20"})
 	stock.add(entity, COBBLE, 2)
 	ok, message = run("build_project_materials")
 	assert(ok and message:find("Added 11 items to your inventory", 1, true) and message:find("hut", 1, true), message)
@@ -1349,7 +1349,7 @@ do
 	-- A second run gives no more, and nothing went to the chests or the state.
 	ok, message = run("build_project_materials")
 	assert(ok and message:find("already hold", 1, true) and not player.inv:contains_item("main", COBBLE .. " 11"))
-	assert(stock.chest_count({x = -14, y = 1, z = 0}, COBBLE) == 20 and stock.count(entity, COBBLE) == 2)
+	assert(stock.chest_count({x = -5, y = 1, z = 0}, COBBLE) == 20 and stock.count(entity, COBBLE) == 2)
 	assert(builder.report(entity).state == "requires_materials")
 
 	-- What the player already holds is not given again: part of it, then more than enough.
@@ -1526,8 +1526,9 @@ do
 	assert(needs[LOOM] == 1 and needs[COBBLE] == 1, "job block and wall")
 	assert(not needs[FLOWING] and not needs["mcl_buckets:bucket_water"])
 
-	-- Well clear of the site, which a chest in the footprint would spoil.
-	local chest = {x = project.pos.x + 9, y = 1, z = project.pos.z}
+	-- By the bench (its job stash, chest_roles.lua) on the side away from the site, which a
+	-- chest in the footprint would spoil.
+	local chest = {x = project.pos.x > BENCH_POS.x and BENCH_POS.x - 4 or BENCH_POS.x + 4, y = 1, z = BENCH_POS.z}
 	support.chest(world, chest, CHEST)
 	world.meta(chest).inv:add_item("main", COBBLE .. " 1")
 	world.meta(chest).inv:add_item("main", LOOM .. " 1")

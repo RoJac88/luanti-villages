@@ -184,18 +184,18 @@ assert(#world.composted == 0, "with a chest and bone meal in hand, it stores rat
 
 -- It walks to a chest that is further off.
 setup({_villages_farm_pouch = {["mcl_bone_meal:bone_meal"] = 4, ["mcl_farming:wheat_seeds"] = 30}})
-support.chest(world, {x = 20, y = 2, z = 0})
+support.chest(world, {x = 7, y = 2, z = 0})
 step()
-assert(#farmer.walks == 1 and farmer.walks[1].x == 20)
+assert(#farmer.walks == 1 and farmer.walks[1].x == 7)
 step()
 assert(pouch("mcl_farming:wheat_seeds") == 16)
 
 -- Stood at its composter with room for more bone meal, it still goes to the chest
 -- first: the composter must not swallow the surplus on the way.
 setup({_villages_farm_pouch = {["mcl_farming:wheat_seeds"] = 40}})
-local store = support.chest(world, {x = 20, y = 2, z = 0})
+local store = support.chest(world, {x = 7, y = 2, z = 0})
 step()
-assert(#world.composted == 0 and #farmer.walks == 1 and farmer.walks[1].x == 20)
+assert(#world.composted == 0 and #farmer.walks == 1 and farmer.walks[1].x == 7)
 step()
 assert(pouch("mcl_farming:wheat_seeds") == 16)
 assert(store:get_stack("main", 1):to_string() == "mcl_farming:wheat_seeds 24")
@@ -209,7 +209,7 @@ assert(#world.composted == 0 and #farmer.walks == 1)
 
 -- Plots in reach still come first, so one walk works a whole patch.
 setup({_villages_farm_pouch = {["mcl_farming:wheat_seeds"] = 40}})
-support.chest(world, {x = 20, y = 2, z = 0})
+support.chest(world, {x = 7, y = 2, z = 0})
 local on_the_way = plot(1, 1, "mcl_farming:wheat")
 step()
 assert(world.name(on_the_way) == "air" and #farmer.walks == 0)
@@ -218,19 +218,19 @@ assert(world.name(on_the_way) == "air" and #farmer.walks == 0)
 -- not compost either).
 setup({_villages_farm_pouch = {["mcl_bone_meal:bone_meal"] = 4, ["mcl_farming:wheat_seeds"] = 20},
 	_villages_belongings = {["mcl_bone_meal:bone_meal"] = 8}})
-support.chest(world, {x = 20, y = 2, z = 0})
+support.chest(world, {x = 7, y = 2, z = 0})
 step(3)
 assert(#farmer.walks == 0 and pouch("mcl_farming:wheat_seeds") == 20)
 -- Without bone meal to sell, with the economy on, it composts that excess on past its
 -- keep of four bone meal (19h): stopping at the keep, it never had any spare to sell.
 setup({_villages_farm_pouch = {["mcl_bone_meal:bone_meal"] = 4, ["mcl_farming:wheat_seeds"] = 20}})
-support.chest(world, {x = 20, y = 2, z = 0})
+support.chest(world, {x = 7, y = 2, z = 0})
 step(3)
 assert(#world.composted > 0 and pouch("mcl_farming:wheat_seeds") < 20, "composts for bone meal to sell")
 -- With the economy off it stops at the keep, as before.
 economy = false
 setup({_villages_farm_pouch = {["mcl_bone_meal:bone_meal"] = 4, ["mcl_farming:wheat_seeds"] = 20}})
-support.chest(world, {x = 20, y = 2, z = 0})
+support.chest(world, {x = 7, y = 2, z = 0})
 step(3)
 assert(#world.composted == 0 and pouch("mcl_farming:wheat_seeds") == 20)
 economy = nil
@@ -502,9 +502,9 @@ assert(meal_chest:get_stack("main", 1):to_string() == "mcl_bone_meal:bone_meal 2
 -- Spare bread is worth a trip well short of the usual eight over the keep: its own
 -- dinners and the keeper's fetches both wait on it (run of 2026-11-13).
 setup({_villages_farm_pouch = {["mcl_farming:bread"] = 8}})
-local bread_chest = support.chest(world, {x = 20, y = 2, z = 0})
+local bread_chest = support.chest(world, {x = 7, y = 2, z = 0})
 step()
-assert(#farmer.walks == 1 and farmer.walks[1].x == 20, "six loaves over the keep send it to the chest")
+assert(#farmer.walks == 1 and farmer.walks[1].x == 7, "six loaves over the keep send it to the chest")
 step()
 assert(pouch("mcl_farming:bread") == 2 and farmer._villages_belongings["mcl_farming:bread"] == 4)
 assert(bread_chest:get_stack("main", 1):to_string() == "mcl_farming:bread 2", "the rest for the keeper")
@@ -525,7 +525,7 @@ assert(stored["mcl_farming:potato_item"] == 2 and stored["mcl_farming:carrot_ite
 	and stored["mcl_farming:beetroot_item"] == 2)
 -- One loaf over is not.
 setup({_villages_farm_pouch = {["mcl_farming:bread"] = 3}})
-support.chest(world, {x = 20, y = 2, z = 0})
+support.chest(world, {x = 7, y = 2, z = 0})
 step(2)
 assert(#farmer.walks == 0 and pouch("mcl_farming:bread") == 3)
 

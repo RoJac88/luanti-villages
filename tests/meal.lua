@@ -79,8 +79,11 @@ minetest = {
 		for k, node in pairs(nodes) do
 			local p = parse(k)
 			local name = type(node) == "string" and node or node.name
-			local group = names[1]:match("^group:(.+)")
-			local match = group and minetest.get_item_group(name, group) > 0 or name == names[1]
+			local match = false
+			for _, wanted in ipairs(names) do
+				local group = wanted:match("^group:(.+)")
+				match = match or (group and minetest.get_item_group(name, group) > 0) or name == wanted
+			end
 			if match and p.x >= minp.x and p.x <= maxp.x and p.y >= minp.y and p.y <= maxp.y
 				and p.z >= minp.z and p.z <= maxp.z then
 				table.insert(found, p)

@@ -12,8 +12,8 @@
 --     (7, 2, 8), and of one in the loft, (9, 5, 6).
 --
 -- The village generator fills every chest it places with loot (settlements.fill_chest).
--- A chest beside a bed is a villager's own and starts empty, so houses do not each
--- gain a loot chest.
+-- A chest beside a bed keeps it (ticket 50): it is its villager's personal stash, and what
+-- is in it the villager's to trade, as with anything a player leaves there.
 local core = minetest
 
 -- param2 0 faces -z (as a player facing +z places it), 1 faces -x, 2 faces +z.
@@ -30,7 +30,6 @@ local HOUSES = {
 		{x = 9, y = 5, z = 6, expected = "mcl_wool:light_blue_carpet", param2 = 1},
 	}},
 }
-local BED_REACH = 2
 
 local function index(size, x, y, z)
 	return z * size.y * size.x + y * size.x + x + 1
@@ -58,16 +57,7 @@ local function furnish(schematic)
 	return false
 end
 
--- Empties the loot from a chest the generator just filled, if it stands beside a bed.
-local function empty_house_chest(pos)
-	if not core.find_node_near(pos, BED_REACH, {"group:bed"}) then return false end
-	local inv = core.get_meta(pos):get_inventory()
-	if inv:get_size("main") == 0 then return false end
-	inv:set_list("main", {})
-	return true
-end
-
-local M = {furnish = furnish, empty_house_chest = empty_house_chest, HOUSES = HOUSES}
+local M = {furnish = furnish, HOUSES = HOUSES}
 
 -- Like the other furnishers, the furnish function first (tests/support/stock_scene.lua).
 if not settlements or not settlements.schematic_table then return furnish, M end
@@ -85,15 +75,6 @@ for _, building in ipairs(settlements.schematic_table) do
 		else
 			core.log("warning", "[living_villages] stock " .. building.name .. " layout changed; its chests were not added")
 		end
-	end
-end
-
-if settlements.fill_chest then
-	local original_fill = settlements.fill_chest
-	settlements.fill_chest = function(pos, ...)
-		local result = original_fill(pos, ...)
-		empty_house_chest(pos)
-		return result
 	end
 end
 

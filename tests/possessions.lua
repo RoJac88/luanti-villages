@@ -135,8 +135,8 @@ assert(metas[key(near)].villages_owner == "ann" and metas[key(near)].villages_ow
 assert(vector.equals(possessions.claim_stash(v), near), "kept")
 assert(possessions.stash_status(v) == "(2,0,0)")
 
--- Work chests leave stashes out.
-assert(#stock.find_chests(ann_bed, 8) == 1 and vector.equals(stock.find_chests(ann_bed, 8)[1], far))
+-- A bed is no work block: its chests are no job's.
+assert(#stock.find_chests(ann_bed) == 0)
 
 -- Another villager with a bed beside hers takes the next free chest, never hers.
 local bob_bed = {x = 0, y = 0, z = 1}
@@ -144,15 +144,17 @@ bed(bob_bed, "bob")
 local bob = {_id = "bob", _bed = bob_bed}
 assert(vector.equals(possessions.claim_stash(bob), far))
 
--- Work chests are never stashes: by a jukebox, beside a composter, by a bench.
+-- Job stashes are never personal: a chest as near a jukebox, a composter or a bench as its
+-- bed is that job's (chest_roles.lua); one nearer the bed is the bed's.
 local cy = {_id = "cy", _bed = {x = 100, y = 0, z = 0}}
 bed(cy._bed, "cy")
 local pantry = {x = 101, y = 0, z = 0}
 chest(pantry)
-nodes[key({x = 104, y = 0, z = 0})] = "mcl_jukebox:jukebox"
+nodes[key({x = 102, y = 0, z = 0})] = "mcl_jukebox:jukebox"
 assert(possessions.claim_stash(cy) == nil, "pantry")
+nodes[key({x = 102, y = 0, z = 0})] = nil
 nodes[key({x = 104, y = 0, z = 0})] = "mcl_composters:composter_2"
-assert(possessions.claim_stash(cy), "a composter 3 away does not make it a farm's")
+assert(possessions.claim_stash(cy), "a composter further than the bed does not make it a farm's")
 metas[key(pantry)], cy._villages_stash = nil, nil
 nodes[key({x = 104, y = 0, z = 0})] = nil
 nodes[key({x = 102, y = 0, z = 0})] = "mcl_composters:composter_2"

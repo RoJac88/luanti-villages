@@ -63,7 +63,7 @@ local REQUIRED = {
 -- house, the church, the greenhouse's field): missing one fails the build.
 local STRUCTURAL = {keeper = true, builder = true, cleric = true, farmer = true}
 -- The keeper and the Builder sleep within 6 of their jukebox and bench, where every chest
--- is a work chest (possessions.is_work_chest): the pantry, the workshop. They keep their
+-- is a work chest (possessions.is_work_chest, chest_roles.lua): the pantry, the workshop. They keep their
 -- goods there and never claim a stash; each needs a chest within WORK_CHEST of its block.
 local WORK_CHEST = {keeper = 6, builder = 6}
 

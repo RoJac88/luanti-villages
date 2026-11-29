@@ -33,7 +33,7 @@
 --   a tenant of a member Builder's bench hands it what it owes, belongings to belongings.
 --   Otherwise, owing anything it can pay, it goes by errand (`_villages_rent_errand`, the
 --   chest) in its putter stage: it walks to the bench's nearest chest (farm_stock.find_chests,
---   the Builder's CHEST_RADIUS; never a farm's chest or the pantry) and leaves the emeralds there, where builder_market.lua
+--   its job stashes, chest_roles.lua; never a farm's chest or the pantry) and leaves the emeralds there, where builder_market.lua
 --   tops the Builder's purse up from. A failed errand waits for the next day. (The probe
 --   showed conversations with the Builder too rare, and too often cut short, to rely on.)
 --
@@ -58,7 +58,6 @@ local dinner = dofile(core.get_modpath("living_villages") .. "/dinner.lua")
 -- builder_market.lua's PURSE: emeralds its Builder tops itself up to from its chests.
 local PURSE = 8 * SCALE
 local VILLAGE_RADIUS = 128
-local CHEST_RADIUS = 32
 local REACH = 3
 local MAX_TRIES = 3
 local WALK_TIMEOUT = 120
@@ -153,7 +152,7 @@ end
 -- The chests rent is paid into: the bench's, never a farm's or the pantry.
 local function bench_chests(bench)
 	local list = {}
-	for _, pos in ipairs(stock.find_chests(bench, CHEST_RADIUS)) do
+	for _, pos in ipairs(stock.find_chests(bench)) do
 		if not possessions.is_food_chest(pos) then list[#list + 1] = pos end
 	end
 	return list

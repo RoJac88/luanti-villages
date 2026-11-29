@@ -68,6 +68,7 @@ local clock = dofile(core.get_modpath("living_villages") .. "/economy_clock.lua"
 local ledger = dofile(core.get_modpath("living_villages") .. "/ledger.lua")
 local SCALE = ledger.SCALE
 local pantry = dofile(core.get_modpath("living_villages") .. "/tavern_pantry.lua")
+local roles = dofile(core.get_modpath("living_villages") .. "/chest_roles.lua")
 local stock = dofile(core.get_modpath("living_villages") .. "/farm_stock.lua")
 local keeper = dofile(core.get_modpath("living_villages") .. "/keeper.lua")
 local possessions = dofile(core.get_modpath("living_villages") .. "/possessions.lua")
@@ -614,6 +615,57 @@ function M.float(self, chests, all)
 	return taken
 end
 
+-- What the pantry keeps: food, and the till's emeralds.
+local function pantry_goods(item)
+	if item == EMERALD or food.POINTS[item] ~= nil or food.LAST_RESORT[item] ~= nil then return true end
+	for _, dish in ipairs(menu_items()) do
+		if dish == item then return true end
+	end
+	return false
+end
+
+local function plain(stack)
+	if stack:get_wear() > 0 then return false end
+	local meta = stack:get_meta()
+	return not meta or next(meta:to_table().fields) == nil
+end
+
+-- Takes what is not food out of the pantry as its own (ticket 50): a generated tavern's
+-- loot, or anything a player left there. Into its stash as it is, else into its belongings
+-- if it carries no wear or metadata, else it stays put. Nothing is lost, and the pantry's
+-- slots stay for food. Returns how many items it moved.
+function M.clear_pantry(self, chests)
+	local stash = possessions.claim_stash(self)
+	local stash_invs = {}
+	for _, half in ipairs(stash and possessions.halves(stash) or {}) do
+		stash_invs[#stash_invs + 1] = core.get_meta(half):get_inventory()
+	end
+	local moved = 0
+	for _, pos in ipairs(chests) do
+		local inv = core.get_meta(pos):get_inventory()
+		for slot, stack in ipairs(inv:get_list("main") or {}) do
+			if not stack:is_empty() and not pantry_goods(stack:get_name()) then
+				local count = stack:get_count()
+				for _, stash_inv in ipairs(stash_invs) do
+					if stack:is_empty() then break end
+					stack = stash_inv:add_item("main", stack)
+				end
+				if not stack:is_empty() and plain(stack) then
+					possessions.add(self, stack:get_name(), stack:get_count())
+					stack:clear()
+				end
+				moved = moved + count - stack:get_count()
+				inv:set_stack("main", slot, stack)
+			end
+		end
+	end
+	if moved > 0 then
+		core.log("action", string.format("[living_villages] keeper %s took %d non-food item(s) from its pantry",
+			tostring(self._id):sub(1, 6), moved))
+	end
+	return moved
+end
+
 -- The keeper eats from its own pantry, free (2026-11-13: behind the bar, it never sat
 -- down to dinner and starved all run). Once a day, at or below possessions.EAT_AT, the
 -- dishes first, until above it; a starving keeper takes raw food too if there is no dish.
@@ -644,6 +696,7 @@ local function cook_tick(self, jukebox, now)
 	self._villages_cook_next = now + COOK_SECONDS
 	local chests = pantry.chests(jukebox)
 	if chests then
+		M.clear_pantry(self, chests)
 		M.float(self, chests)
 		-- The till over a few days' food goes to the alms fund (tavern_till.lua).
 		till.tithe(self, chests, jukebox, core.get_day_count(), FLOAT)
@@ -690,11 +743,8 @@ end
 
 -- Adds the starting stock to a chest the village generator fills, if it is a pantry.
 function M.stock_new_pantry(pos)
-	local r = pantry.RADIUS
-	if #core.find_nodes_in_area({x = pos.x - r, y = pos.y - r, z = pos.z - r},
-		{x = pos.x + r, y = pos.y + r, z = pos.z + r}, {"mcl_jukebox:jukebox"}) == 0 then
-		return false
-	end
+	local role = roles.of(pos)
+	if not role or role.kind ~= "job" or role.name ~= roles.JUKEBOX then return false end
 	local chests = {pos}
 	for _, entry in ipairs(STARTING_STOCK) do pantry.put(chests, entry[1], entry[2]) end
 	core.log("action", "[living_villages] stocked a new tavern pantry at " .. core.pos_to_string(pos))
