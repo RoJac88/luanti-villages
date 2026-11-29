@@ -6,13 +6,12 @@
 -- farmer never places one. Trapped chests would set off whatever they are wired to,
 -- and an ender chest belongs to a player.
 local core = minetest
+local roles = dofile(core.get_modpath("living_villages") .. "/chest_roles.lua")
 
 local POUCH_CAPACITY = 128
 -- The most one harvest can yield, so a harvest always fits when it starts.
 local HARVEST_ROOM = 8
 local STACK = 64
-local DEFAULT_CHEST_RADIUS = 32
-local CHEST_HEIGHT = 8
 -- mcl_chests:chest is what a village schematic holds until an LBM renames it.
 local CHEST_NODES = {
 	"mcl_chests:chest", "mcl_chests:chest_small", "mcl_chests:chest_left", "mcl_chests:chest_right",
@@ -21,6 +20,8 @@ local CHEST_NODES = {
 -- A fisherman's barrel is its work chest (fisherman.lua), so goods move in and out of
 -- it as of a chest; find_chests never offers one for a farmer's surplus.
 local BARREL_NODES = {"mcl_barrels:barrel_closed", "mcl_barrels:barrel_open"}
+local PLAIN = {}
+for _, name in ipairs(CHEST_NODES) do PLAIN[name] = true end
 local CONTAINER_NODES = {}
 for _, name in ipairs(CHEST_NODES) do CONTAINER_NODES[#CONTAINER_NODES + 1] = name end
 for _, name in ipairs(BARREL_NODES) do CONTAINER_NODES[#CONTAINER_NODES + 1] = name end
@@ -83,10 +84,6 @@ function M.drop_all(self, pos)
 	end
 end
 
-local function chest_radius()
-	return tonumber(core.settings and core.settings:get("living_villages_farmer_chest_radius")) or DEFAULT_CHEST_RADIUS
-end
-
 function M.may_withdraw()
 	return not core.settings or core.settings:get_bool("living_villages_farmer_chest_withdraw", true)
 end
@@ -106,21 +103,19 @@ local function is_chest(pos)
 	return false
 end
 
--- The chests a farm can use, nearest the composter first. A Builder asks with its own radius.
--- A villager's stash (possessions.lua) is never one: it belongs to that villager.
-function M.find_chests(job, radius)
-	radius = radius or chest_radius()
-	if radius <= 0 then return {} end
-	local minp = {x = job.x - radius, y = job.y - CHEST_HEIGHT, z = job.z - radius}
-	local maxp = {x = job.x + radius, y = job.y + CHEST_HEIGHT, z = job.z + radius}
+-- A job block's own chests, its job stashes (chest_roles.lua, ticket 50): those nearer it than
+-- any bed or other work block, within living_villages_chest_reach, nearest first. The farm's
+-- by a composter, the pantry by the jukebox, the Builder's by its bench. Plain chests only:
+-- a trapped one would set off whatever it is wired to. Each is labelled as its job's.
+function M.find_chests(job)
 	local chests = {}
-	for _, pos in ipairs(core.find_nodes_in_area(minp, maxp, CHEST_NODES)) do
-		if not core.is_protected(pos, "") and chest_inventory(pos)
-			and core.get_meta(pos):get_string("villages_owner") == "" then
+	for _, pos in ipairs(roles.job_chests(job)) do
+		if PLAIN[(core.get_node_or_nil(pos) or {}).name or ""] and not core.is_protected(pos, "")
+			and chest_inventory(pos) then
+			roles.label_job(pos)
 			table.insert(chests, pos)
 		end
 	end
-	table.sort(chests, function(a, b) return vector.distance(a, job) < vector.distance(b, job) end)
 	return chests
 end
 

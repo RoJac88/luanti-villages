@@ -32,13 +32,29 @@ reset()
 cell(4, 2, 0).name = "mcl_composters:composter"
 assert(not furnish({size = size, data = data}), "nothing under the chest's cell")
 
--- The generator's loot in a chest beside a composter becomes seeds; any other chest keeps it.
+-- A farm job stash (chest_roles.lua) gets seeds on top of the generator's loot; any other
+-- chest keeps its loot alone.
 local lists, composters = {}, {}
 local function key(p) return p.x .. "," .. p.y .. "," .. p.z end
-minetest.find_node_near = function(pos)
+minetest.get_modpath = function() return "." end
+minetest.get_node_or_nil = function(pos)
 	for _, c in ipairs(composters) do
-		if math.abs(c.x - pos.x) <= 1 and math.abs(c.y - pos.y) <= 1 and math.abs(c.z - pos.z) <= 1 then return c end
+		if key(c) == key(pos) then return {name = "mcl_composters:composter"} end
 	end
+	if lists[key(pos)] then return {name = "mcl_chests:chest_small"} end
+	return {name = "air"}
+end
+minetest.find_nodes_in_area = function(minp, maxp, names)
+	local wanted = {}
+	for _, name in ipairs(names) do wanted[name] = true end
+	local found = {}
+	for _, c in ipairs(composters) do
+		if wanted["mcl_composters:composter"] and c.x >= minp.x and c.x <= maxp.x and c.y >= minp.y
+			and c.y <= maxp.y and c.z >= minp.z and c.z <= maxp.z then
+			found[#found + 1] = c
+		end
+	end
+	return found
 end
 minetest.get_meta = function(pos)
 	return {get_inventory = function()
@@ -57,7 +73,8 @@ composters[1] = {x = 4, y = 2, z = 0}
 lists[key(farm_chest)] = {"mcl_core:diamond 2", "mcl_farming:bread 3"}
 lists[key(house_chest)] = {"mcl_core:diamond 2"}
 assert(farm.seed_farm_chest(farm_chest))
-assert(#lists[key(farm_chest)] == #farm.STARTING_SEEDS and lists[key(farm_chest)][1] == "mcl_farming:wheat_seeds 12")
+assert(#lists[key(farm_chest)] == 2 + #farm.STARTING_SEEDS and lists[key(farm_chest)][3] == "mcl_farming:wheat_seeds 12")
+assert(lists[key(farm_chest)][1] == "mcl_core:diamond 2", "the loot stays")
 assert(not farm.seed_farm_chest(house_chest) and lists[key(house_chest)][1] == "mcl_core:diamond 2")
 
 -- Installed: the stock farm is furnished and the generator's fill wrapped.
@@ -77,5 +94,5 @@ dofile("farm_schematic.lua")
 assert(settlements.schematic_table[1].mts == stock and cell(5, 2, 0).name == "mcl_chests:chest")
 lists[key(farm_chest)] = {"mcl_core:diamond 2"}
 settlements.fill_chest(farm_chest)
-assert(filled == 1 and lists[key(farm_chest)][1] == "mcl_farming:wheat_seeds 12")
+assert(filled == 1 and lists[key(farm_chest)][1] == "mcl_core:diamond 2" and lists[key(farm_chest)][2] == "mcl_farming:wheat_seeds 12")
 print("farm_schematic.lua: ok")

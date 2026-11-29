@@ -21,15 +21,38 @@ local function split(item)
 	return name, tonumber(count) or 1
 end
 
+-- A stack as the engine gives it: plain unless `fields` says it carries metadata.
+local function stack_of(name, count, fields)
+	local stack = {name = name, count = count}
+	function stack:get_name() return self.count > 0 and self.name or "" end
+	function stack:get_count() return self.count end
+	function stack:is_empty() return self.count == 0 end
+	function stack:get_wear() return 0 end
+	function stack:get_meta() return {to_table = function() return {fields = fields or {}} end} end
+	function stack:clear() self.count = 0 end
+	return stack
+end
+
 local function inventory(list)
+	local slots = {}
 	return {
 		get_size = function() return list and 27 or 0 end,
 		get_list = function()
 			local out = {}
-			for name, count in pairs(list or {}) do
-				out[#out + 1] = {get_name = function() return name end, get_count = function() return count end}
+			slots = {}
+			local names = {}
+			for name in pairs(list or {}) do names[#names + 1] = name end
+			table.sort(names)
+			for _, name in ipairs(names) do
+				out[#out + 1] = stack_of(name, list[name])
+				slots[#out] = name
 			end
 			return out
+		end,
+		set_stack = function(_, _, index, stack)
+			local name = slots[index]
+			if name then list[name] = nil end
+			if not stack:is_empty() then list[stack:get_name()] = (list[stack:get_name()] or 0) + stack:get_count() end
 		end,
 		remove_item = function(_, _, item)
 			local name, count = split(item)
@@ -388,7 +411,9 @@ for _ = 1, 4 do
 end
 assert(not inventories[key(pantry_chest)]["mcl_farming:potato_item_baked"], "no baking")
 assert(inventories[key(pantry_chest)]["mcl_farming:potato_item"] == 40 + RESERVE)
-assert(inventories[key(pantry_chest)]["mcl_farming:wheat_item"] == 4 and not inventories[key(pantry_chest)]["mcl_farming:bread"])
+-- Wheat is no food: it takes it as its own (ticket 50), and bakes none.
+assert(not inventories[key(pantry_chest)]["mcl_farming:wheat_item"] and not inventories[key(pantry_chest)]["mcl_farming:bread"])
+assert(kate._villages_belongings["mcl_farming:wheat_item"] == 4)
 assert(inventories[key(pantry_chest)]["mcl_fishing:fish_raw"] == 2 and not inventories[key(pantry_chest)]["mcl_fishing:fish_cooked"])
 assert(supply.cook == nil)
 assert(supply.tonight(kate) == supply.TARGET_MEALS)
@@ -516,6 +541,21 @@ for _, entry in ipairs(supply.STARTING_STOCK) do
 	assert(inventories[key(new_pantry)][entry[1]] == entry[2], entry[1])
 end
 assert(not supply.stock_new_pantry(house_chest) and next(inventories[key(house_chest)]) == nil)
+
+-- What is not food the keeper takes out of the pantry as its own (ticket 50): the loot, a
+-- player's leftovers. Food and the till's emeralds stay; nothing is lost.
+do
+	local loot_pantry = {x = 0, y = 0, z = 5}
+	inventories[key(loot_pantry)] = {["mcl_farming:bread"] = 3, ["mcl_core:emerald"] = 7,
+		["mcl_core:diamond"] = 2, ["mcl_tools:pick_iron"] = 1, ["mcl_fishing:salmon_raw"] = 1}
+	local owner = {_id = "loot", _villages_keeper = true}
+	assert(supply.clear_pantry(owner, {loot_pantry}) == 3)
+	local left = inventories[key(loot_pantry)]
+	assert(left["mcl_farming:bread"] == 3 and left["mcl_core:emerald"] == 7 and left["mcl_fishing:salmon_raw"] == 1)
+	assert(left["mcl_core:diamond"] == nil and left["mcl_tools:pick_iron"] == nil)
+	assert(owner._villages_belongings["mcl_core:diamond"] == 2 and owner._villages_belongings["mcl_tools:pick_iron"] == 1)
+	assert(supply.clear_pantry(owner, {loot_pantry}) == 0, "nothing more to take")
+end
 
 -- install wraps settlements.fill_chest so new taverns get it.
 local filled = {}

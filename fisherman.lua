@@ -20,6 +20,7 @@
 -- that day (production.lua's idle_today: no pond, or a catch nobody buys) starts no trip.
 local core = minetest
 local common = dofile(core.get_modpath("living_villages") .. "/common.lua")
+local roles = dofile(core.get_modpath("living_villages") .. "/chest_roles.lua")
 local cells = dofile(core.get_modpath("living_villages") .. "/cells.lua")
 local clock = dofile(core.get_modpath("living_villages") .. "/economy_clock.lua")
 local possessions = dofile(core.get_modpath("living_villages") .. "/possessions.lua")
@@ -155,7 +156,10 @@ end
 local function has_barrel(self)
 	if not common.has_claimed_jobsite(self) then return false end
 	local node = core.get_node_or_nil(self._jobsite)
-	return node ~= nil and node.name == BARREL
+	if node == nil or node.name ~= BARREL then return false end
+	-- Its job block is its job stash too (chest_roles.lua): it says whose it is.
+	roles.label_job(self._jobsite)
+	return true
 end
 
 local SHORE_NEIGHBOR_OFFSETS = {{1, 0}, {-1, 0}, {0, 1}, {0, -1}}

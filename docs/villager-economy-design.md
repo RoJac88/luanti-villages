@@ -165,12 +165,12 @@ Children do not get hungry. Their household feeds them once a day, as now
   the villager's.
 - **Emeralds.** Held in the belongings as `mcl_core:emerald`.
 - **Stash.** The chest nearest the villager's bed, within
-  `living_villages_stash_radius` (8), claimed in the chest's meta: `villages_owner`
+  `living_villages_chest_reach` (8), claimed in the chest's meta: `villages_owner`
   (the villager's `_id`) and `villages_owner_bed` (the bed it was claimed from); both
   halves of a double chest. Generated chests and chests a player placed are eligible.
-  Work chests never are: a tavern's pantry (within 6 of a jukebox), a farm's chest
-  (beside a composter), a Builder's (within 6 of its bench). `farm_stock.find_chests`
-  leaves stashes out, so farmers, Builders and keepers never take from one.
+  Job stashes never are: since ticket 50 a chest nearer a jukebox, a composter or a
+  bench than any bed is that job's (`chest_roles.lua`), and `farm_stock.find_chests`
+  offers only those, so farmers, Builders and keepers never take from a personal one.
 - **Succession.** A stash belongs to the bed. A villager whose bed is the one a chest
   was claimed from, and whose owner no longer holds that bed (vanilla's `villager` bed
   meta names someone else or no one), takes the chest and what is in it. A villager
@@ -1288,7 +1288,7 @@ chests and barrels: what the keeper still owes there for food.
 |---|---|---|
 | `living_villages_economy` | true | Turns the whole economy off; villagers behave as before this design |
 | `living_villages_hunger_per_day` | 4 | Food points lost per game day of economic clock; 0 turns hunger off |
-| `living_villages_stash_radius` | 8 | How far from its bed a villager's stash may be |
+| `living_villages_chest_reach` | 8 | A chest belongs to the nearest bed or work block within this (ticket 50) |
 | `living_villages_craft_seconds` | 120 | Work seconds per crafted item |
 | `living_villages_tier_supply_days` | 3 | Days of village-supplied crafting per tier |
 | `living_villages_player_meal_price` | 1 | Emeralds a player pays for a tavern meal; 0 makes them free |
@@ -4412,6 +4412,44 @@ Decisions (2026-11-29, from a review of every building's bill):
 
 Left to a player: bells, sea lanterns, buckets and flowers (the Builder sells them), plates
 (nether quartz), smelted goods, stripped bark.
+
+### 50. One rule for chests
+
+A chest near a job block did the job's work and one near a bed was a villager's, but the
+two were told apart by rules that did not meet. The farmer and the Builder looked for
+chests up to 32 from their composter and bench (two settings); only chests within 1 of a
+composter or 6 of a bench were kept from becoming stashes; a stash, once claimed, was left
+out of every job's chests. So a chest 10 from a bench and beside a bed was whichever got
+to it first, and nothing on it said which.
+
+- **The rule** (`chest_roles.lua`). A chest belongs to what is nearest it within
+  `living_villages_chest_reach` (8): a composter, the jukebox or a bench makes it a **job
+  stash** (the farm's, the tavern's pantry, the Builder's materials); a bed makes it a
+  **personal stash**, claimed by a villager sleeping there as before. A work block wins a
+  tie; a double chest is judged whole, by its half nearer either; a chest with neither
+  in reach is nobody's. The three settings (`living_villages_farmer_chest_radius`,
+  `living_villages_builder_chest_radius`, `living_villages_stash_radius`) are now one.
+- **The barrel.** A fisherman's barrel is its job block and its only container: it is
+  always a job stash, whatever stands near it, and never a personal one.
+- **Labels.** Pointed at, a job stash says whose job it is: "Job stash of the keeper
+  b0b7b0 (tavern pantry)", or "(no farmer)" while the block is unclaimed. A personal one
+  says "Personal stash of the cleric da0229". Labelling a job stash lets go a personal
+  claim left on it from before.
+- **What changes in play.** A Builder or farmer no longer reaches a chest 20 away: a
+  village whose storage stands far from the block needs it moved within 8. Every
+  generated building already has its work chests within 3 of the block and nearer it
+  than the bed (the tavern's pantry 3.0 from the jukebox, 3.6 from the keeper's bed; the
+  greenhouse chests 1 from the composters; the Builder's house chests 2-3 from the bench).
+- **Loot.** The village generator fills every chest it places. A farm job stash gets
+  seeds on top of its loot (it used to be emptied first, and only beside a composter); a
+  personal stash keeps its loot, no longer emptied, the villager's to trade, as with
+  anything a player slips in. The tavern pantry keeps its loot and starting food, but
+  each shift the keeper takes what is not food or emeralds (the till) as its own
+  (`keeper_supply.clear_pantry`): into its stash as it is, else its belongings if the
+  stack has no wear or metadata, else it stays. Nothing is deleted, and the pantry's slots
+  stay for food.
+- **Next.** Villagers trade beds to shorten their walks to work (ticket 50b), now that a
+  personal stash is plainly the bed's and a job stash plainly stays with the job.
 
 ## Open questions
 

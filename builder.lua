@@ -50,6 +50,7 @@ local economy_report = dofile(core.get_modpath("living_villages") .. "/economy_r
 local needs = dofile(core.get_modpath("living_villages") .. "/builder_needs.lua")
 local food = dofile(core.get_modpath("living_villages") .. "/food.lua")
 local market = dofile(core.get_modpath("living_villages") .. "/builder_market.lua")
+local roles = dofile(core.get_modpath("living_villages") .. "/chest_roles.lua")
 local rent = dofile(core.get_modpath("living_villages") .. "/rent.lua")
 local materials = dofile(core.get_modpath("living_villages") .. "/builder_materials.lua")
 local families = dofile(core.get_modpath("living_villages") .. "/builder_families.lua")
@@ -102,7 +103,6 @@ local SITE_RETRY_SECONDS = 60
 local RECONSIDER_SECONDS = 600
 M.RECONSIDER_SECONDS, M.SITE_FAILED_SECONDS = RECONSIDER_SECONDS, SITE_FAILED_SECONDS
 local VILLAGE_RADIUS = 128
-local DEFAULT_CHEST_RADIUS = 32
 local BUY_DISTANCE = 10
 local DEFAULT_SURFACE = "mcl_core:dirt_with_grass"
 -- How much further across than the nearest column a column may be from a block and still be
@@ -148,8 +148,9 @@ local function setting_number(name, default)
 	return tonumber(core.settings and core.settings:get(name)) or default
 end
 
+-- Its chests are its bench's job stashes (chest_roles.lua), within this reach.
 local function chest_radius()
-	return setting_number("living_villages_builder_chest_radius", DEFAULT_CHEST_RADIUS)
+	return roles.reach()
 end
 
 local function is_bench(pos)
@@ -396,7 +397,7 @@ function M.materials_report(self, bench, project)
 	local plan = plan_of(bench, project)
 	if not plan then return nil end
 	local missing_steps, blocked = template.compare(plan, name_at)
-	local chests = stock.find_chests(bench, chest_radius())
+	local chests = stock.find_chests(bench)
 	local bill, swappable = template.bill(missing_steps), template.swappable(missing_steps)
 	local carried_have, chest_have = {}, {}
 	for item in pairs(families.related(bill, swappable)) do
@@ -1228,7 +1229,7 @@ local function collect(self, session, bench, project, now)
 	end
 	local here = self.object:get_pos()
 	local best, best_distance, out_of_reach
-	for _, chest in ipairs(stock.find_chests(bench, chest_radius())) do
+	for _, chest in ipairs(stock.find_chests(bench)) do
 		local holds = false
 		for item in pairs(wanted) do
 			for _, other in ipairs(candidates(item, swappable)) do
@@ -1320,7 +1321,7 @@ local function return_leftovers(self, session, bench, now)
 		return
 	end
 	local here = self.object:get_pos()
-	local chest = stock.find_chests(bench, chest_radius())[1]
+	local chest = stock.find_chests(bench)[1]
 	if chest and (session.skip[pos_key(chest)] or 0) <= now then
 		if vector.distance(here, chest) > CHEST_REACH then
 			if walk_to(self, session, chest, now) then return end
@@ -1731,7 +1732,7 @@ local function start_catch_up(self, session, bench, project, gap)
 	session.catch_up = {
 		steps = missing, at = 1, budget = budget, rates = rates, built = 0, passed = false,
 		factor = away.factor(core.settings and core.settings:get("living_villages_builder_away_factor")),
-		chests = stock.find_chests(bench, chest_radius()),
+		chests = stock.find_chests(bench),
 	}
 	core.log("action", string.format("[living_villages] builder %s was away %d s, %d of them at work",
 		tostring(self._id), gap, math.floor(budget)))

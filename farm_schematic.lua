@@ -10,8 +10,9 @@
 -- schematic in memory.
 --
 -- The village generator fills every chest it places with loot (settlements.fill_chest).
--- A farm's chest holds seeds instead: a chest beside a composter is emptied and given
--- STARTING_SEEDS.
+-- A farm's chest gets STARTING_SEEDS too: every farm job stash (chest_roles.lua, ticket 50),
+-- a chest nearer a composter than any bed or other work block. Its loot stays: nothing a
+-- chest is given is thrown away.
 local core = minetest
 
 local CHEST = {x = 5, y = 2, z = 0}
@@ -21,8 +22,6 @@ local CHEST_PARAM2 = 0
 local STARTING_SEEDS = {
 	{"mcl_farming:wheat_seeds", 12}, {"mcl_farming:potato_item", 4}, {"mcl_farming:carrot_item", 4},
 }
-local COMPOSTERS = {"mcl_composters:composter", "mcl_composters:composter_ready"}
-for level = 1, 7 do COMPOSTERS[#COMPOSTERS + 1] = "mcl_composters:composter_" .. level end
 
 local function index(size, x, y, z)
 	return z * size.y * size.x + y * size.x + x + 1
@@ -40,12 +39,16 @@ local function furnish(schematic)
 	return true
 end
 
--- Swaps the loot in a chest the generator just filled for seeds, if it is a farm's.
+-- Adds seeds to a chest the generator just filled, if it is a farm job stash. Its loot stays.
+local roles
 local function seed_farm_chest(pos)
-	if not core.find_node_near(pos, 1, COMPOSTERS) then return false end
+	roles = roles or dofile(core.get_modpath("living_villages") .. "/chest_roles.lua")
+	local role = roles.of(pos)
+	if not role or role.kind ~= "job" or not role.name:find("^mcl_composters:") then
+		return false
+	end
 	local inv = core.get_meta(pos):get_inventory()
 	if inv:get_size("main") == 0 then return false end
-	inv:set_list("main", {})
 	for _, entry in ipairs(STARTING_SEEDS) do inv:add_item("main", entry[1] .. " " .. entry[2]) end
 	core.log("action", "[living_villages] seeded a new farm chest at " .. core.pos_to_string(pos))
 	return true

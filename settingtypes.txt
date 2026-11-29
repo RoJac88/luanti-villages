@@ -95,8 +95,6 @@ living_villages_builder_block_seconds (Seconds per block) float 0.25 0.25 10
 # near is always quicker. 0 turns it off.
 living_villages_builder_away_factor (Builder's pace while away) float 0.5 0 0.9
 
-# How far from its bench a Builder looks for materials in chests.
-living_villages_builder_chest_radius (Builder's chest radius) int 32 1 64
 
 # How far a Builder's site may be from any structure, to count as part of the village.
 living_villages_builder_site_gap (Builder's site gap) int 20 4 60
@@ -153,10 +151,6 @@ living_villages_gossip (Villagers gossip about players) bool true
 # than this is still farmed. 0 stops farmers tilling at all.
 living_villages_farm_max_plots (Largest field a farmer tills) int 40 0 289
 
-# How far from its composter a farmer looks for a chest to store its surplus (and 8 up or down).
-# It uses chests already there, generated or a player's, and never places one. With none in range
-# it only composts its surplus and hands it out to villagers. 0 stops farmers using chests.
-living_villages_farmer_chest_radius (Farmer chest range) int 32 0 64
 # A farmer may take seeds and food back out of those chests when it is short, and nothing else.
 # Off, a farmer only ever puts things in.
 living_villages_farmer_chest_withdraw (Farmers take seeds and food from chests) bool true
@@ -175,9 +169,12 @@ living_villages_economy (Villager economy) bool true
 # and 12 is full. 0 turns hunger off.
 living_villages_hunger_per_day (Villager hunger per day) float 4 0 12
 
-# How far from its bed a villager looks for a chest to keep its things in. A chest by a jukebox, a
-# composter or a builder's bench does a job and is never one.
-living_villages_stash_radius (Villager stash radius) int 8 0 16
+# A chest belongs to whatever is nearest it within this many nodes. Nearer a composter, the jukebox
+# or a builder's bench (or as near), it is that job's stash: the farm's, the tavern's pantry, the
+# Builder's materials. Nearer a bed, it is a personal stash, where the villager sleeping there
+# keeps its money and things. A chest with neither in reach is nobody's. A fisherman's barrel is
+# always its own job stash. Pointing at a chest says which it is. 0 leaves every chest unused.
+living_villages_chest_reach (Chest reach) int 8 0 16
 
 # Seconds of work at its jobsite a crafting villager (tool smith, armorer, librarian and others)
 # spends on each item it makes from the materials it holds.

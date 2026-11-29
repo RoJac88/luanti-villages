@@ -31,27 +31,38 @@ for _, drop in ipairs(world.dropped) do
 end
 assert(dropped == before and farmer._villages_farm_pouch == nil)
 
--- Chests: nearest the composter first, only ordinary ones, only usable ones.
+-- Chests: the composter's own (chest_roles.lua): within reach, nearer it than any bed,
+-- nearest first, only ordinary ones, only usable ones.
 world = dofile("tests/support/farm_world.lua").new()
 stock = dofile("farm_stock.lua")
 local support = dofile("tests/support/farm_world.lua")
 local job = {x = 0, y = 2, z = 0}
+world.set(job, "mcl_composters:composter")
 local near, far = {x = 3, y = 2, z = 0}, {x = 20, y = 2, z = 0}
 support.chest(world, far)
 support.chest(world, near)
-support.chest(world, {x = 33, y = 2, z = 0})
 support.chest(world, {x = 1, y = 11, z = 0})
 support.chest(world, {x = 4, y = 2, z = 0}, "mcl_chests:trapped_chest_small")
 world.set({x = 5, y = 2, z = 0}, "mcl_chests:chest_small") -- no inventory yet
 support.chest(world, {x = 6, y = 2, z = 0})
 world.protected["6,2,0"] = true
+local by_bed = {x = 0, y = 2, z = 7}
+support.chest(world, by_bed)
 local chests = stock.find_chests(job)
-assert(#chests == 2 and chests[1].x == 3 and chests[2].x == 20)
-world.settings["living_villages_farmer_chest_radius"] = "10"
-assert(#stock.find_chests(job) == 1)
-world.settings["living_villages_farmer_chest_radius"] = "0"
+assert(#chests == 2 and chests[1].x == 3 and chests[2].z == 7, "near, and one 7 away")
+assert(world.meta(near).fields.infotext == "Job stash of the farm (no farmer)", world.meta(near).fields.infotext)
+-- A bed nearer than the composter makes that one a personal stash.
+world.set({x = 0, y = 2, z = 8}, "mcl_beds:bed_red_bottom")
+chests = stock.find_chests(job)
+assert(#chests == 1 and chests[1].x == 3)
+world.meta(job).fields.villager = "11bb77aa"
+stock.find_chests(job)
+assert(world.meta(near).fields.infotext == "Job stash of the farmer 11bb77 (farm)")
+world.settings["living_villages_chest_reach"] = "2"
 assert(#stock.find_chests(job) == 0)
-world.settings["living_villages_farmer_chest_radius"] = nil
+world.settings["living_villages_chest_reach"] = "0"
+assert(#stock.find_chests(job) == 0)
+world.settings["living_villages_chest_reach"] = nil
 
 -- Into a chest: conserved, and what does not fit stays in the pouch.
 local carrier = {_villages_farm_pouch = {x = 10}}
@@ -83,14 +94,17 @@ assert(stock.may_withdraw())
 world.settings["living_villages_farmer_chest_withdraw"] = false
 assert(not stock.may_withdraw())
 
--- A Builder asks for its own radius, and is given room or told there is none.
+-- A Builder's bench has its job stashes too, and is given room or told there is none.
 do
 	local world = support.new()
 	local stock = dofile("farm_stock.lua")
 	local bench = {x = 0, y = 2, z = 0}
+	world.set(bench, "living_villages:builder_block")
 	local chest = {x = 25, y = 2, z = 0}
 	local inv = support.chest(world, chest)
-	assert(#stock.find_chests(bench, 10) == 0 and #stock.find_chests(bench, 32) == 1)
+	assert(#stock.find_chests(bench) == 0, "25 away is out of reach")
+	support.chest(world, {x = 2, y = 2, z = 0})
+	assert(#stock.find_chests(bench) == 1)
 	assert(stock.add_to_chest(chest, "a") and stock.chest_count(chest, "a") == 1)
 	for slot = 1, 27 do inv:set_stack("main", slot, "b 64") end
 	assert(not stock.add_to_chest(chest, "a"), "full")
