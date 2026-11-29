@@ -77,12 +77,17 @@ local STOCK = 16
 -- beyond its batch: with ledger.lua's batch of 4, ledger's INPUT_CAP (32).
 local DEMAND_CAP = 28
 local UNASKED_STOCK = 1
+-- Cooking ahead (input_demand): a dish asked at RICH_MARGIN times what it costs to replace,
+-- and sold today or yesterday, is wanted up to AHEAD past what it heard asked for.
+local RICH_MARGIN = 2
+local AHEAD = STOCK
 local SMELTS_PER_LUMP = 8
 -- Burn seconds per smelt: a lump of coal's 80 make 8 (goods.lua's fuel).
 local SMELT_SECONDS = 10
 local COAL, CHARCOAL = ledger.COAL, "mcl_core:charcoal_lump"
 local goods = dofile(core.get_modpath("living_villages") .. "/goods.lua")
 local alchemist = dofile(core.get_modpath("living_villages") .. "/alchemist.lua")
+local asks_of = dofile(core.get_modpath("living_villages") .. "/asks.lua")
 local premium = dofile(core.get_modpath("living_villages") .. "/premium.lua")
 -- Most crafts in one step, should a long gap have banked many.
 local MAX_PER_STEP = 4
@@ -91,7 +96,8 @@ local MAX_TIER = 5
 -- mobs_mc/villager.lua's badges, by tier.
 local BADGES = {"mobs_mc_stone.png", "mobs_mc_iron.png", "mobs_mc_gold.png", "mobs_mc_emerald.png", "mobs_mc_diamond.png"}
 
-local M = {IDLE_RECHECK = IDLE_RECHECK, RECIPES = recipes, STOCK = STOCK, UNASKED_STOCK = UNASKED_STOCK, SMELTS_PER_LUMP = SMELTS_PER_LUMP, JOBSITE_REACH = JOBSITE_REACH, DEMAND_CAP = DEMAND_CAP}
+local M = {IDLE_RECHECK = IDLE_RECHECK, RECIPES = recipes, STOCK = STOCK, UNASKED_STOCK = UNASKED_STOCK, SMELTS_PER_LUMP = SMELTS_PER_LUMP, JOBSITE_REACH = JOBSITE_REACH, DEMAND_CAP = DEMAND_CAP,
+	RICH_MARGIN = RICH_MARGIN, AHEAD = AHEAD}
 
 local function short_id(self)
 	return tostring(self._id):sub(1, 6)
@@ -584,6 +590,25 @@ end
 -- asked for of the output, less what it holds of it, up to DEMAND_CAP. A need for one item
 -- counts in full, each villager's once; a category's (the keeper's dishes, a villager's
 -- food) is shared among the outputs that fill it, in their units. Item to count, or nil.
+--
+-- Cooking ahead (LongTown, 2026-11-28). A dish it sold today or yesterday and asks at least
+-- RICH_MARGIN times what it costs to replace for (asks.ask, asks.replacement) is wanted
+-- AHEAD more. It cooked only what it heard asked for, and the keeper's dish need is shared
+-- among its 6 dishes, so it held about 7 cooked fish and sold them all: never a slow day,
+-- so its ask never fell (asks.daily). It asked 6.4 for a cooked fish that cost it 0.35,
+-- twice the farms' bread, while the fishermen held 32 raw fish nobody bought and the
+-- tavern's guests, tired of bread, would rather have had fish (variety.lua). With stock
+-- left over at the end of a day its ask marks down toward its cost, the keeper buys more
+-- fish, and the fishermen sell their catch.
+function M.ahead(self, item, day)
+	local sold = self._villages_ask_sold and self._villages_ask_sold[item]
+	local last = type(sold) == "number" and sold or (type(sold) == "table" and sold.day)
+	if not last or not day or last < day - 1 then return 0 end
+	local ask, cost = asks_of.ask(self, item), asks_of.replacement(self, item)
+	if not ask or not cost or cost <= 0 or ask < RICH_MARGIN * cost then return 0 end
+	return AHEAD
+end
+
 function M.input_demand(self, heard, list)
 	list = list or M.recipes(self)
 	if not list then return nil end
@@ -625,9 +650,13 @@ function M.input_demand(self, heard, list)
 		asked[item] = (asked[item] or 0) + count
 	end
 	local held = possessions.held(self)
+	local day = core.get_day_count and core.get_day_count()
 	local found
+	local cooking_ahead = {}
 	for item, recipe in pairs(outputs) do
-		local short = math.ceil((asked[item] or 0) - (held[item] or 0) - 1e-6)
+		local ahead = M.ahead(self, item, day)
+		if ahead > 0 then cooking_ahead[item] = true end
+		local short = math.ceil((asked[item] or 0) + ahead - (held[item] or 0) - 1e-6)
 		if short > 0 then
 			local crafts = math.ceil(short / recipe.count)
 			for _, input in ipairs(recipe.from) do
@@ -636,6 +665,16 @@ function M.input_demand(self, heard, list)
 			end
 		end
 	end
+	-- Logged as each dish starts and stops being cooked ahead.
+	local before = self._villages_cooking_ahead or {}
+	for item in pairs(outputs) do
+		if (cooking_ahead[item] or false) ~= (before[item] or false) then
+			core.log("action", string.format("[living_villages] production: villager %s (%s) %s %s: asked at %.2f, costs %.2f",
+				short_id(self), trade_name(self), cooking_ahead[item] and "cooks ahead" or "stops cooking ahead", item,
+				asks_of.ask(self, item) or 0, asks_of.replacement(self, item) or 0))
+		end
+	end
+	self._villages_cooking_ahead = next(cooking_ahead) and cooking_ahead or nil
 	return found
 end
 

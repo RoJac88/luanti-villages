@@ -645,6 +645,34 @@ do
 	butcher._villages_input_demand = nil
 	assert(production.work(butcher, 10) == 1 and count(butcher, "mcl_fishing:fish_cooked") == 1)
 	assert(fish)
+	possessions.take(butcher, "mcl_fishing:fish_cooked", count(butcher, "mcl_fishing:fish_cooked"))
+
+	-- Cooking ahead: a dish sold today or yesterday and asked at RICH_MARGIN times its cost
+	-- is wanted AHEAD past what it heard asked for, less what it holds.
+	local asks = dofile("asks.lua")
+	local cooked = "mcl_fishing:fish_cooked"
+	assert(asks.ask(butcher, cooked) >= production.RICH_MARGIN * asks.replacement(butcher, cooked))
+	assert(production.ahead(butcher, cooked, day) == 0, "not sold lately")
+	logs = {}
+	butcher._villages_ask_sold = {[cooked] = {day = day - 1, count = 0}}
+	assert(production.ahead(butcher, cooked, day) == production.AHEAD)
+	demand = production.input_demand(butcher, heard)
+	assert(demand["mcl_fishing:fish_raw"] == 7 + production.AHEAD, tostring(demand["mcl_fishing:fish_raw"]))
+	assert(demand["mcl_fishing:salmon_raw"] == nil, "salmon not sold")
+	assert(butcher._villages_cooking_ahead[cooked])
+	assert(logs[#logs]:find("cooks ahead mcl_fishing:fish_cooked", 1, true), logs[#logs])
+	possessions.add(butcher, cooked, 10)
+	assert(production.input_demand(butcher, heard)["mcl_fishing:fish_raw"] == 7 + production.AHEAD - 10)
+	possessions.take(butcher, cooked, 10)
+	-- Two days since its last sale, or asked near its cost, it cooks to what it heard.
+	butcher._villages_ask_sold = {[cooked] = {day = day - 2, count = 0}}
+	assert(production.input_demand(butcher, heard)["mcl_fishing:fish_raw"] == 7)
+	assert(butcher._villages_cooking_ahead == nil)
+	assert(logs[#logs]:find("stops cooking ahead", 1, true), logs[#logs])
+	butcher._villages_ask_sold = {[cooked] = {day = day, count = 3}}
+	butcher._villages_asks = {[cooked] = asks.replacement(butcher, cooked) / asks.ask(butcher, cooked) * 1.5}
+	assert(production.ahead(butcher, cooked, day) == 0, "margin under RICH_MARGIN")
+	butcher._villages_asks, butcher._villages_ask_sold = nil, nil
 end
 
 print("production.lua: ok")
