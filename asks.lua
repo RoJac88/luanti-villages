@@ -61,6 +61,7 @@ local alchemist = dofile(core.get_modpath("living_villages") .. "/alchemist.lua"
 local recipes = dofile(core.get_modpath("living_villages") .. "/recipes.lua")
 local cost_book = dofile(core.get_modpath("living_villages") .. "/cost_book.lua")
 local COAL = "mcl_core:coal_lump"
+local LEATHER = "mcl_mobitems:leather"
 local SMELTS_PER_LUMP = 8
 -- What a good grown, gathered, caught or raised costs to replace, as a share of its base
 -- price (ticket 43b): a potato 0.12, raw fish 0.21, beef 0.32, cobble 0.13, a log 0.8.
@@ -329,6 +330,8 @@ function M.sold(seller, item, day, count, unit)
 			seller._villages_converted_sold[item] = day
 		end
 	end
+	-- What leather last sold for, by anyone (trade_window.lua: the cleric's flesh follows it).
+	if item == LEATHER and unit and unit > 0 then seller._villages_leather_sale = {day = day, unit = unit} end
 	local sold = seller._villages_ask_sold or {}
 	local entry = sale(sold, item) or {count = 0}
 	sold[item] = {day = day, count = entry.count + (count or 1)}

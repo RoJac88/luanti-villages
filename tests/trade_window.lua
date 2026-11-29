@@ -458,6 +458,7 @@ do
 	asks.sold(seller, LEATHER, 30, 1, 5)
 	asks.sold(seller, FLESH, 30, 3, 1)
 	assert(seller._villages_converted_sold[LEATHER] == 30 and seller._villages_converted_sold[FLESH] == nil)
+	assert(seller._villages_leather_sale.day == 30 and seller._villages_leather_sale.unit == 5, "leather's last price")
 
 	-- The window.
 	local day = 9
@@ -506,8 +507,15 @@ do
 		string.format("bought %d at the tanner's price", pouch[FLESH] - flesh_before))
 	assert(cheap_lot > lot, "more flesh for an emerald")
 	possessions.take(cleric, FLESH, cheap_lot)
+	-- With no spare leather about, what a villager in reach sold leather for lately sets it.
+	view.surplus[LEATHER] = nil
+	tanner._villages_leather_sale = {day = day - window.SALE_DAYS, unit = tanner_ask}
+	cleric._budget = cheap_price
+	handlers.fields(player, window.FORMNAME, {["buy_all_" .. index] = true})
+	assert(pouch[FLESH] == flesh_before + cheap_lot and cleric._budget == 0, "at its last sale's price")
+	possessions.take(cleric, FLESH, cheap_lot)
 	cleric._budget = budget_before
-	nearby_objects, view.surplus[LEATHER] = {}, nil
+	nearby_objects = {}
 	-- Honoured at a master cleric: pearls (8 a day at level 5) and bottles o' enchanting.
 	rep = 60
 	local function find(rows, id)
