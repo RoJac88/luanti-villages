@@ -5,6 +5,10 @@ minetest = {
 	get_translator = function()
 		return function(message, ...)
 			local args = {...}
+			-- As strict as core.translate: no more arguments than the message has places.
+			local places = 0
+			for i in message:gmatch("@(%d)") do places = math.max(places, tonumber(i)) end
+			assert(#args <= places, "Too many arguments provided to core.translate: " .. message)
 			return (message:gsub("@(%d)", function(i) return args[tonumber(i)] end))
 		end
 	end,
@@ -46,6 +50,8 @@ do
 	rated = rating.rate(report)
 	assert(rated.stars == 3 and rated.cap_reason == "starving2")
 	assert(rating.sermon(rated, report, 1) == "Share your bread. Hunger has come to two of our homes.")
+	-- The third line has no place for the number (the hc world crashed on it, 2026-11-29).
+	assert(rating.sermon(rated, report, 2) == "No feast is blessed while even one of us starves.")
 end
 
 -- A missing trade blocks five but allows four; the fisherman is not counted (parish_report).

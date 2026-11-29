@@ -175,6 +175,8 @@ function M.sermon(rating, report, day)
 	local key = rating.worst or "blessed"
 	local lines = LINES[key] or LINES.blessed
 	local line = lines[(day or 0) % #lines + 1]
+	-- core.translate refuses an argument the line has no place for.
+	if not line:find("@1", 1, true) then return S(line) end
 	if key == "starving" then
 		return S(line, number_word(report.food.starving))
 	elseif key == "missing" then
