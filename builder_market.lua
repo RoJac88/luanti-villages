@@ -13,13 +13,14 @@
 --   as it stows them, and a porter delivering logs to it hands over the planks
 --   (trade_trips.lua). Logs a player leaves in its chests are not split: those are for a
 --   building that wants logs, and a player can make planks.
--- * Red beds (19i). Nobody makes beds, so it makes the red beds it is short of, and any bed
---   where any colour will do (a stock building): three wool of any colour, three planks and
---   a red dye each, a mod-side craft (VoxeLibre beds take wool of their own colour, or
---   recolour a white bed). It wants the wool as any colour (`_villages_builder_wool`, the
---   ledger's `extra_categories`), the planks with its other planks as logs, and the dye
---   among its wants, which anyone sells from a poppy or a red tulip (goods.lua). It makes
---   them from what its pouch and its chests hold past the building's own wool and planks.
+-- * Crafts (ticket 49, builder_crafts.lua). Slabs, stairs, doors, fences, carpets, panes,
+--   iron goods and the like it makes itself, at once, from what its pouch and its chests hold
+--   past the building's own needs, and wants their ingredients: wool of any colour
+--   (`_villages_builder_wool`, the ledger's `extra_categories`), planks with its other planks
+--   as logs, and the rest among its wants. Red beds (19i) are one of them: nobody makes beds,
+--   so it makes the red beds it is short of, and any bed where any colour will do, from three
+--   wool of any colour, three planks and a red dye each, a mod-side craft (VoxeLibre beds take
+--   wool of their own colour). Anyone sells red dye from a poppy or a red tulip (goods.lua).
 -- * Stowing. What it bought sits in its belongings; the materials report counts its pouch
 --   (farm_stock.lua), so bought materials move there, any of an item's family with it.
 -- * Purse. Its own emeralds, topped up to PURSE from emeralds left in its bench chests:
@@ -38,17 +39,15 @@ local ledger = dofile(core.get_modpath("living_villages") .. "/ledger.lua")
 local stock = dofile(core.get_modpath("living_villages") .. "/farm_stock.lua")
 local goods = dofile(core.get_modpath("living_villages") .. "/goods.lua")
 local families = dofile(core.get_modpath("living_villages") .. "/builder_families.lua")
+local crafts = dofile(core.get_modpath("living_villages") .. "/builder_crafts.lua")
 
 -- In emeralds at ledger.SCALE (ticket 11h).
 local PURSE = 8 * ledger.SCALE
 local EMERALD = "mcl_core:emerald"
 
 local PLANKS_PER_LOG = 4
-local RED_BED, RED_DYE = "mcl_beds:bed_red_bottom", "mcl_dye:red"
-local BED_WOOL, BED_PLANKS = 3, 3
 
-local M = {PURSE = PURSE, PLANKS_PER_LOG = PLANKS_PER_LOG, RED_BED = RED_BED, RED_DYE = RED_DYE,
-	BED_WOOL = BED_WOOL, BED_PLANKS = BED_PLANKS}
+local M = {PURSE = PURSE, PLANKS_PER_LOG = PLANKS_PER_LOG, RED_BED = crafts.RED_BED, RED_DYE = crafts.RED_DYE}
 
 local function sorted(set)
 	local list = {}
@@ -56,46 +55,45 @@ local function sorted(set)
 	table.sort(list)
 	return list
 end
-local WOOL, PLANKS = sorted(goods.CATEGORIES.wool), sorted(goods.CATEGORIES.planks)
+local WOOL = sorted(goods.CATEGORIES.wool)
 
--- Whether a red bed it makes fills this row: a red bed, or any bed where any colour will do.
-local function bed_row(row)
-	if row.item == RED_BED then return true end
-	return row.swaps and row.item:match("^mcl_beds:bed_.*_bottom$") ~= nil
-end
-
--- How many of `items` its pouch and `chests` hold.
-local function held(self, chests, items)
-	local total = 0
-	for _, item in ipairs(items) do
-		total = total + stock.count(self, item)
+-- What crafting sees of its pouch and chests: counts, its pouch first when it uses them up.
+local function crafting_io(self, chests)
+	local io = {}
+	function io.count(item)
+		local total = stock.count(self, item)
 		for _, chest in ipairs(chests) do total = total + stock.chest_count(chest, item) end
+		return total
 	end
-	return total
-end
-
--- Uses up `count` of `items`, its pouch first, then its chests.
-local function use(self, chests, items, count)
-	for _, item in ipairs(items) do
+	function io.take(item, count)
 		for _, chest in ipairs(chests) do
 			local short = count - stock.count(self, item)
 			if short <= 0 then break end
 			stock.take_from_chest(self, chest, item, short)
 		end
-		local taken = math.min(count, stock.count(self, item))
-		if taken > 0 then stock.take(self, item, taken) end
-		count = count - taken
-		if count <= 0 then return end
+		stock.take(self, item, math.min(count, stock.count(self, item)))
 	end
+	function io.add(item, count)
+		stock.add(self, item, count)
+	end
+	return io
 end
 
--- What the building itself needs of `category`'s members, so that beds take only the rest.
-local function building_need(rows, category)
-	local total = 0
-	for _, row in ipairs(rows) do
-		if goods.CATEGORIES[category][row.item] then total = total + row.need end
+-- Its own chests: within its reach a farm's chest or the pantry may stand, whose goods and
+-- emeralds are the farmer's or the keeper's.
+local function own_chests(report)
+	local own = {}
+	for _, chest in ipairs(report.chests or {}) do
+		if not possessions.is_food_chest(chest) then own[#own + 1] = chest end
 	end
-	return total
+	return own
+end
+
+local function craft(self, report, price)
+	local id = tostring(self._id):sub(1, 6)
+	return crafts.run(crafting_io(self, own_chests(report)), report.rows, price, function(item, count)
+		core.log("action", string.format("[living_villages] builder %s crafted %d %s", id, count, item))
+	end)
 end
 
 -- Planks a log splits into, or nil for anything else (goods.lua's species).
@@ -115,7 +113,11 @@ end
 
 -- Takes in a materials report (builder.materials_report) that is short.
 function M.update(self, report)
-	if not clock.enabled() then return M.clear(self) end
+	if not clock.enabled() then
+		-- Nothing to buy, but what its chests hold it still crafts with.
+		craft(self, report, function() return nil end)
+		return M.clear(self)
+	end
 	local by_item = {}
 	for _, row in ipairs(report.rows) do by_item[row.item] = row end
 	-- What it bought: each row's item, or any of its family where it may be swapped, and logs.
@@ -135,13 +137,16 @@ function M.update(self, report)
 				tostring(self._id):sub(1, 6), bought, log, count, planks))
 		end
 	end
-	-- Wool and red dye bought for beds.
+	-- Wool and ingredients bought for its crafts: whatever it wanted last time.
 	for _, item in ipairs(WOOL) do
 		local bought = possessions.count(self, item)
 		if bought > 0 then stow(self, item, bought) end
 	end
-	local dye_bought = possessions.count(self, RED_DYE)
-	if dye_bought > 0 then stow(self, RED_DYE, dye_bought) end
+	for item in pairs(self._villages_builder_wants or {}) do
+		local bought = not stowed[item] and possessions.count(self, item) or 0
+		stowed[item] = true
+		if bought > 0 then stow(self, item, bought) end
+	end
 	-- Counted again by family: one bought birch plank covers an oak one.
 	local carried = {}
 	for _, row in ipairs(report.rows) do
@@ -159,66 +164,32 @@ function M.update(self, report)
 		row.carried = covered[item]
 		row.missing = math.max(row.need - row.in_chests - row.carried, 0)
 	end
-	-- The red beds it is short of, made from what it holds past the building's needs.
-	local chests = {}
-	for _, chest in ipairs(report.chests or {}) do
-		if not possessions.is_food_chest(chest) then chests[#chests + 1] = chest end
-	end
-	local beds_short = 0
-	for _, row in ipairs(report.rows) do
-		if bed_row(row) then beds_short = beds_short + row.missing end
-	end
-	local bed_wool, bed_planks, bed_dye = 0, 0, 0
-	if beds_short > 0 then
-		local wool = math.max(held(self, chests, WOOL) - building_need(report.rows, "wool"), 0)
-		local planks = math.max(held(self, chests, PLANKS) - building_need(report.rows, "planks"), 0)
-		local dye = held(self, chests, {RED_DYE})
-		local made = math.min(beds_short, math.floor(wool / BED_WOOL), math.floor(planks / BED_PLANKS), dye)
-		if made > 0 then
-			use(self, chests, WOOL, made * BED_WOOL)
-			use(self, chests, PLANKS, made * BED_PLANKS)
-			use(self, chests, {RED_DYE}, made)
-			stock.add(self, RED_BED, made)
-			core.log("action", string.format("[living_villages] builder %s made %d red bed(s)",
-				tostring(self._id):sub(1, 6), made))
-			local placed = made
-			for _, row in ipairs(report.rows) do
-				if bed_row(row) and placed > 0 then
-					local filled = math.min(row.missing, placed)
-					row.carried, row.missing, placed = row.carried + filled, row.missing - filled, placed - filled
-				end
-			end
-		end
-		local left = beds_short - made
-		bed_wool = math.max(left * BED_WOOL - (wool - made * BED_WOOL), 0)
-		bed_planks = math.max(left * BED_PLANKS - (planks - made * BED_PLANKS), 0)
-		bed_dye = math.max(left - (dye - made), 0)
-	end
+	-- What it can craft it makes, and wants the ingredients of the rest (builder_crafts.lua).
+	local made = craft(self, report, ledger.price)
 	local wants, planks
-	if bed_planks > 0 then planks = bed_planks end
-	if bed_dye > 0 then wants = {[RED_DYE] = bed_dye} end
+	if made.planks > 0 then planks = made.planks end
+	for item, count in pairs(made.wants) do
+		wants = wants or {}
+		wants[item] = count
+	end
 	for _, row in ipairs(report.rows) do
 		if row.missing > 0 and row.swaps and goods.CATEGORIES.planks[row.item] then
 			planks = (planks or 0) + row.missing
-		elseif row.missing > 0 and bed_row(row) then
-			-- Made, not bought: its wool, planks and dye are wanted above.
+		elseif row.missing > 0 and made.handled[row.item] then
+			-- Made, not bought: its ingredients are wanted above.
 		elseif row.missing > 0 and ledger.price(row.item) then
 			wants = wants or {}
-			wants[row.item] = row.missing
+			wants[row.item] = (wants[row.item] or 0) + row.missing
 		end
 	end
+	local logs = (planks and math.ceil(planks / PLANKS_PER_LOG) or 0) + made.logs
 	self._villages_builder_wants = wants
-	self._villages_builder_logs = planks and math.ceil(planks / PLANKS_PER_LOG) or nil
-	self._villages_builder_wool = bed_wool > 0 and bed_wool or nil
-	-- Its own chests: within its reach a farm's chest or the pantry may stand, whose
-	-- emeralds are the farmer's or the keeper's.
-	local own = {}
-	for _, chest in ipairs(report.chests) do
-		if not possessions.is_food_chest(chest) then own[#own + 1] = chest end
-	end
+	self._villages_builder_logs = logs > 0 and logs or nil
+	self._villages_builder_wool = made.wool > 0 and made.wool or nil
+	local own = own_chests(report)
 	self._villages_builder_drop = own[1] and vector.new(own[1]) or nil
 	local have = possessions.emeralds(self)
-	if (wants or planks or bed_wool > 0) and have < PURSE then
+	if (wants or logs > 0 or made.wool > 0) and have < PURSE then
 		for _, chest in ipairs(own) do
 			local moved = stock.take_from_chest(self, chest, EMERALD, PURSE - have)
 			if moved > 0 then

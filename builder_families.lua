@@ -142,6 +142,21 @@ add("sandstone_smooth2_stair", {"mcl_stairs:stair_sandstonesmooth2", "mcl_stairs
 add("sandstone_smooth2_slab", {"mcl_stairs:slab_sandstonesmooth2", "mcl_stairs:slab_redsandstonesmooth2"})
 add("sandstone_wall", {"mcl_walls:sandstone", "mcl_walls:redsandstone"})
 
+-- mcl_decor's chairs and tables, one of each per wood: the tavern's oak ones may be birch.
+local DECOR_WOODS = {
+	{name = "wooden", planks = "mcl_core:wood"}, {name = "dark_oak", planks = "mcl_core:darkwood"},
+	{name = "jungle", planks = "mcl_core:junglewood"}, {name = "spruce", planks = "mcl_core:sprucewood"},
+	{name = "acacia", planks = "mcl_core:acaciawood"}, {name = "birch", planks = "mcl_core:birchwood"},
+	{name = "mangrove", planks = "mcl_mangrove:mangrove_wood"}, {name = "cherry", planks = "mcl_cherry_blossom:cherrywood"},
+	{name = "bamboo", planks = "mcl_bamboo:bamboo_plank"}, {name = "crimson", planks = "mcl_crimson:crimson_hyphae_wood"},
+	{name = "warped", planks = "mcl_crimson:warped_hyphae_wood"},
+}
+for _, furniture in ipairs({"chair", "table"}) do
+	local items = {}
+	for _, wood in ipairs(DECOR_WOODS) do items[#items + 1] = "mcl_decor:" .. furniture .. "_" .. wood.name end
+	add(furniture, items)
+end
+
 do
 	local list = {}
 	for _, flower in ipairs(FLOWERS) do
@@ -304,4 +319,6 @@ function M.cover(bill, swappable, have, prefer)
 end
 
 M.FAMILIES = families
+-- The names behind the families, for the Builder's recipes (builder_crafts.lua).
+M.WOODS, M.DECOR_WOODS, M.COLOURS = WOODS, DECOR_WOODS, COLOURS
 return M
