@@ -4,7 +4,10 @@
 # the item names the mod uses that Mineclonia lacks after its aliases. Prints the run's log
 # and exits 0 on PASS.
 #
-#   tools/lv_mineclonia/run.sh [--seconds N] [--mod-dir PATH]
+#   tools/lv_mineclonia/run.sh [--seconds N] [--mod-dir PATH] [--scenario place]
+#
+# --scenario place builds a village round a bell instead and checks that our tavern and butcher
+# are placed in it (mod/lv_mineclonia/place.lua).
 #
 # Environment: LUANTI (server binary), LUANTI_USER (user directory holding mods/mcl_decor and
 # games/mineclonia; found through git by default), LV_MCL_COZY (mcl_cozy, which mcl_decor
@@ -22,10 +25,12 @@ cozy=${LV_MCL_COZY:-$user/games/mineclone2/mods/PLAYER/mcl_cozy}
 
 seconds=150
 mod_dir=$repo_root
+scenario=default
 while [ $# -gt 0 ]; do
 	case $1 in
 		--seconds) seconds=$2; shift 2 ;;
 		--mod-dir) mod_dir=$2; shift 2 ;;
+		--scenario) scenario=$2; shift 2 ;;
 		*) echo "unknown option $1" >&2; exit 2 ;;
 	esac
 done
@@ -60,6 +65,8 @@ server_announce = false
 time_speed = 72
 max_forceloaded_blocks = 64
 lv_mineclonia_seconds = $seconds
+lv_mineclonia_scenario = $scenario
+living_villages_mineclonia_buildings = $( [ "$scenario" = place ] && echo true || echo false )
 CONF
 
 port=$(lv_claim_port "${LV_MINECLONIA_PORT:-30970}" "$work/../ports")

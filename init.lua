@@ -367,6 +367,8 @@ end
 
 -- Loaded below, at normal load: it wraps the generator, and there must be only one of it.
 local village_index
+-- paths.lua as installed, for the paths villagers wore (mineclonia_buildings.lua).
+local paths_api
 -- Installed below too (charting.lua, ticket 38a): the live charts the trade window sells maps of.
 local charting
 
@@ -875,7 +877,8 @@ core.register_on_mods_loaded(function()
 	mark("panic")
 	dofile(core.get_modpath("living_villages") .. "/diagnostic.lua")(def, flock, navigation_api, farmer, gossip, builder)
 	mark("diagnostic")
-	dofile(core.get_modpath("living_villages") .. "/paths.lua").install(def, path_storage)
+	paths_api = dofile(core.get_modpath("living_villages") .. "/paths.lua")
+	paths_api.install(def, path_storage)
 	mark("paths")
 	dofile(core.get_modpath("living_villages") .. "/floor_guard.lua")(def)
 	mark("floor_guard")
@@ -950,6 +953,15 @@ if not dofile(core.get_modpath("living_villages") .. "/loomless_house.lua").inst
 		.. "or settlements.schematic_table is missing; every small house keeps its loom")
 end
 village_index = dofile(core.get_modpath("living_villages") .. "/village_index.lua")
+-- On Mineclonia a village still "pending" gets our buildings placed (step 2b of the design),
+-- unless living_villages_mineclonia_buildings is off.
+if game.mineclonia and core.settings:get_bool("living_villages_mineclonia_buildings", true) then
+	local mineclonia_buildings = dofile(core.get_modpath("living_villages") .. "/mineclonia_buildings.lua")
+	local function worn(x, y, z)
+		return paths_api ~= nil and paths_api.is_worn(core.hash_node_position({x = x, y = y, z = z}))
+	end
+	mineclonia_village.on_pending = function(entry) mineclonia_buildings.start(village_index, entry, {worn = worn}) end
+end
 -- The cartographer's charts (ticket 38a): sites for explorer maps, found by generating land.
 charting = dofile(core.get_modpath("living_villages") .. "/charting.lua").install({
 	village_index = village_index, storage = path_storage, structures = rawget(_G, "mcl_structures")})

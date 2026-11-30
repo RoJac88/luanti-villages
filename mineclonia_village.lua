@@ -16,6 +16,12 @@ local M = {}
 M.RADIUS = 48
 
 local seen = setmetatable({}, {__mode = "k"})
+-- Villages handed to `on_pending` this session, by their bell.
+local handed = {}
+
+-- Called with a village's record the first time this session it is seen still "pending"
+-- (init.lua: mineclonia_buildings.start); nil places nothing.
+M.on_pending = nil
 
 local function key(pos)
 	return pos.x .. "," .. pos.y .. "," .. pos.z
@@ -48,7 +54,16 @@ function M.notice(self, index, now)
 	local k = key(bell)
 	if seen[self] == k then return false end
 	seen[self] = k
-	return M.note_bell(index, bell, now or (core.get_gametime and core.get_gametime()))
+	local started = M.note_bell(index, bell, now or (core.get_gametime and core.get_gametime()))
+	local entry = index and index.read_village(bell, M.RADIUS)
+	if entry and entry.game == "mineclonia" and entry.placement == "pending" and M.on_pending then
+		local home = key(entry.bell or entry.center)
+		if not handed[home] then
+			handed[home] = true
+			M.on_pending(entry)
+		end
+	end
+	return started
 end
 
 return M

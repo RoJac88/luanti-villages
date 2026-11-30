@@ -16,6 +16,11 @@
 -- profession, trades and home. And the mod finds the village by its bell once
 -- (mineclonia_village.lua): one "found by its bell" line, at BELL, reload or not.
 local core = minetest
+-- run.sh --scenario place: our buildings placed in a village instead (place.lua).
+if core.settings:get("lv_mineclonia_scenario") == "place" then
+	dofile(core.get_modpath("lv_mineclonia") .. "/place.lua")
+	return
+end
 
 local RUN = tonumber(core.settings:get("lv_mineclonia_seconds")) or 150
 local WALK = 24
