@@ -18,6 +18,7 @@ local panic = dofile(core.get_modpath("living_villages") .. "/panic.lua")
 local game = dofile(core.get_modpath("living_villages") .. "/game.lua")
 local follower = dofile(core.get_modpath("living_villages") .. "/follower.lua")
 local mineclonia_claims = dofile(core.get_modpath("living_villages") .. "/mineclonia_claims.lua")
+local mineclonia_village = dofile(core.get_modpath("living_villages") .. "/mineclonia_village.lua")
 -- core.register_entity requires the loading mod's own name-prefix context
 -- (register.lua's check_modname_prefix reads core.get_current_modname()),
 -- which is only valid during a mod's own normal load -- not from inside the
@@ -904,6 +905,7 @@ core.register_on_mods_loaded(function()
 		def.do_custom = function(self, dtime, ...)
 			-- Mineclonia's claims as the mod reads them, before any module does.
 			mineclonia_claims.sync(self)
+			mineclonia_village.notice(self, village_index)
 			local result = inner(self, dtime, ...)
 			if self._villages_follow and self.state == "gowp" then
 				follower.follow(self, dtime)

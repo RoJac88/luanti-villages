@@ -13,7 +13,8 @@
 -- of its claims (mineclonia_claims.lua): an `_id`, `_bed` and `_jobsite` matching
 -- Mineclonia's `_home` and `_job_site`, and the claim mark on both nodes; and villager 2,
 -- saved and made again at RELOAD_AT as an unloaded block would, keeps its `_id`,
--- profession, trades and home.
+-- profession, trades and home. And the mod finds the village by its bell once
+-- (mineclonia_village.lua): one "found by its bell" line, at BELL, reload or not.
 local core = minetest
 
 local RUN = tonumber(core.settings:get("lv_mineclonia_seconds")) or 150
@@ -23,6 +24,7 @@ local TRIP_AT, TRIP_SECONDS = 40, 60
 local RELOAD_AT = 120
 local WALL_X = -9
 local TRIP_TARGET = vector.new(-11, G + 1, -8)
+local BELL = vector.new(0, G, 10)
 
 local out = io.open(core.get_worldpath() .. "/mineclonia.log", "w")
 local function log(...)
@@ -32,6 +34,8 @@ end
 
 local native_calls, diverted = 0, 0
 local pathfinder_calls = 0
+-- Villages the mod found by their bell (mineclonia_village.lua), from its log line.
+local found = {}
 
 -- After living_villages' own, so outermost.
 core.register_on_mods_loaded(function()
@@ -50,6 +54,12 @@ core.register_on_mods_loaded(function()
 		local result = gopath(self, target, arg2, arg3, ...)
 		if pathfinder_calls == before then diverted = diverted + 1 end
 		return result
+	end
+	local core_log = core.log
+	core.log = function(level, message, ...)
+		local bell = type(message) == "string" and message:match("Mineclonia village found by its bell at (%(.-%))")
+		if bell then found[#found + 1] = bell end
+		return core_log(level, message, ...)
 	end
 end)
 
@@ -96,7 +106,7 @@ local function build()
 	end
 	local jobs = {"mcl_composters:composter", "mcl_lectern:lectern", "mcl_fletching_table:fletching_table", "mcl_smoker:smoker"}
 	for i, name in ipairs(jobs) do core.set_node(vector.new(6, G, -6 + (i - 1) * 4), {name = name}) end
-	core.set_node(vector.new(0, G, 10), {name = "mcl_bells:bell"})
+	core.set_node(BELL, {name = "mcl_bells:bell"})
 	-- The trip's wall: from one edge to a two-node gap at the other.
 	for z = -12, 9 do
 		for y = G, G + 2 do core.set_node(vector.new(WALL_X, y, z), {name = "mcl_core:stone"}) end
@@ -121,8 +131,8 @@ local function report(clock)
 		local e = object:get_luaentity()
 		if e then
 			local route, failure = e._villages_goto_route, e._villages_last_walk_failure
-			log("%4.0f v%d %s %s %s %s home %s job %s activity %s%s%s", clock, i, tostring(e._id and e._id:sub(1, 8)), where(object:get_pos()),
-				tostring(e._profession), tostring(e._schedule_name), where(e._home), where(e._job_site),
+			log("%4.0f v%d %s %s %s %s home %s job %s bell %s activity %s%s%s", clock, i, tostring(e._id and e._id:sub(1, 8)), where(object:get_pos()),
+				tostring(e._profession), tostring(e._schedule_name), where(e._home), where(e._job_site), where(e._bell),
 				tostring(e._active_activity), route and " route " .. tostring(route.status) or "",
 				failure and " last walk failure: " .. tostring(failure.reason) or "")
 		else
@@ -178,6 +188,10 @@ local function verdict()
 	if not trip.arrived then failures[#failures + 1] = "trip: " .. (trip.failed or "never arrived") end
 	if not reload.done or reload.failed then failures[#failures + 1] = "reload: " .. (reload.failed or "not run") end
 	if diverted > 0 then failures[#failures + 1] = diverted .. " gopath calls diverted" end
+	log("villages found: %d %s", #found, table.concat(found, " "))
+	if #found ~= 1 or found[1] ~= core.pos_to_string(BELL) then
+		failures[#failures + 1] = "villages found " .. #found .. " (want one, at the bell " .. core.pos_to_string(BELL) .. ")"
+	end
 	for i, object in ipairs(villagers) do
 		local e = object:get_luaentity()
 		if not e then
