@@ -1,0 +1,94 @@
+-- Run with: lua tests/mineclonia_village.lua
+-- mineclonia_village.lua: a Mineclonia village found by its villagers' bell.
+local logs = {}
+minetest = {
+	log = function(_, message) logs[#logs + 1] = message end,
+	pos_to_string = function(p) return "(" .. p.x .. "," .. p.y .. "," .. p.z .. ")" end,
+	get_gametime = function() return 500 end,
+}
+local village = dofile("mineclonia_village.lua")
+
+-- The records as village_index.lua keeps them: read the nearest within a radius, or
+-- change it, starting one centred on the position if none is that close.
+local function distance(a, b)
+	local dx, dy, dz = a.x - b.x, a.y - b.y, a.z - b.z
+	return math.sqrt(dx * dx + dy * dy + dz * dz)
+end
+local function new_index()
+	local index = {known = {}, reads = 0}
+	local function nearest(pos)
+		local best, best_distance
+		for _, entry in ipairs(index.known) do
+			local d = distance(entry.center, pos)
+			if not best_distance or d < best_distance then best, best_distance = entry, d end
+		end
+		return best, best_distance
+	end
+	function index.read_village(pos, radius)
+		index.reads = index.reads + 1
+		local entry, d = nearest(pos)
+		if entry and d <= radius then return entry end
+	end
+	function index.update_village(pos, radius, change)
+		local entry, d = nearest(pos)
+		if not entry or d > radius then
+			entry = {center = {x = pos.x, y = pos.y, z = pos.z}}
+			table.insert(index.known, entry)
+		end
+		change(entry)
+		return entry
+	end
+	return index
+end
+
+local bell = {x = 100, y = 20, z = -40}
+
+-- The first villager with a bell starts the village's record, once.
+do
+	local index = new_index()
+	local a, b = {_bell = bell}, {_bell = {x = 100, y = 20, z = -40}}
+	assert(village.notice(a, index) == true)
+	assert(#index.known == 1)
+	local entry = index.known[1]
+	assert(entry.game == "mineclonia" and entry.placement == "pending" and entry.found_at == 500)
+	assert(entry.bell.x == 100 and entry.bell.z == -40 and entry.center.y == 20)
+	assert(type(entry.buildings) == "table" and #entry.buildings == 0)
+	assert(logs[#logs]:find("found by its bell at %(100,20,%-40%)"))
+	-- The same bell from another villager, or a second bell in the same village, starts none.
+	assert(village.notice(b, index) == false)
+	assert(village.notice({_bell = {x = 120, y = 21, z = -30}}, index) == false)
+	assert(#index.known == 1)
+	-- A step with the same bell does not read the records again.
+	local reads = index.reads
+	for _ = 1, 10 do village.notice(a, index) end
+	assert(index.reads == reads)
+	-- Placement already done stays done: the record is never started twice.
+	entry.placement = "placed"
+	assert(village.notice({_bell = bell}, index) == false and entry.placement == "placed")
+end
+
+-- A bell further off is another village.
+do
+	local index = new_index()
+	village.notice({_bell = bell}, index)
+	assert(village.notice({_bell = {x = 100 + village.RADIUS + 10, y = 20, z = -40}}, index) == true)
+	assert(#index.known == 2)
+end
+
+-- No bell, or no records (village_index.lua needs mod storage), does nothing.
+do
+	local index = new_index()
+	assert(village.notice({}, index) == false and #index.known == 0)
+	assert(village.notice({_bell = bell}, nil) == false)
+end
+
+-- A villager whose bell changes is looked at again.
+do
+	local index = new_index()
+	local v = {_bell = bell}
+	village.notice(v, index)
+	v._bell = {x = 400, y = 20, z = 400}
+	assert(village.notice(v, index) == true and #index.known == 2)
+end
+
+print("mineclonia_village.lua: ok")

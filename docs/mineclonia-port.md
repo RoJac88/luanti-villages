@@ -279,6 +279,10 @@ work.
 **Steps,** a PR each:
 1. Bells and records: a village found by a villager's `_bell`, its record made and marked
    once. Headless: a bell and a villager on the platform make one record, a reload none.
+   Done (`mineclonia_village.lua`): the first villager seen with a bell no record lies within
+   48 of starts one, centred on the bell, `game = "mineclonia"`, `placement = "pending"`;
+   step 2 places from that mark. The emerge round the bell moves to step 2, where the
+   planning needs it.
 2. Planning and placing the tavern and the butcher: the site scoring as plain functions
    (tests: free ground beats a field beats a house at the same distance; a house goes only
    with beds to spare; never a claimed job block or a street), then placing. Headless: on a
@@ -316,7 +320,8 @@ least 24 nodes, none of Mineclonia's `gopath` calls is kept from its pathfinder,
 ours (villager 1 sent round a wall, through a gap at its far end, from 40 s) arrives at its
 target within 60 s, up the full-block step from a grass path past the gap. Each villager must
 have an `_id`, `_bed` and `_jobsite` matching `_home` and `_job_site` and the claim marks, and
-villager 2, saved and made again at 120 s, must keep its `_id`, profession, trades and home. The
+villager 2, saved and made again at 120 s, must keep its `_id`, profession, trades and home, and
+the mod must find the village by its bell exactly once, at the platform's bell. The
 platform is fenced so no villager wanders out of the loaded area. It also
 lists the item names Mineclonia lacks. It needs `mcl_cozy`; by default it borrows VoxeLibre's
 (`LV_MCL_COZY` to change).
