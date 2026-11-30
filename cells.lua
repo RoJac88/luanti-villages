@@ -158,14 +158,17 @@ end
 -- `options.thin`: carpets and thin `group:path` overlays count as clear. They
 -- sit in the feet cell over a supporting floor; at head height they still block.
 -- `options.door`: a wooden door counts as clear, since the planner and the mover
--- open it. An iron door never does.
+-- open it. An iron door only while it is open: a villager cannot work one, and a
+-- player shuts it to keep villagers out.
 function cells.is_open(pos, options)
 	local node = core.get_node_or_nil(pos)
 	local def = node and core.registered_nodes[node.name]
 	if not node then return false end
 	if options and options.thin and core.get_item_group(node.name, "carpet") > 0 then return true end
 	if core.get_item_group(node.name, "door") > 0 then
-		return options and options.door and core.get_item_group(node.name, "door_iron") == 0 or false
+		if not (options and options.door) then return false end
+		-- mcl_doors' open variants are _b_/_t_ 2 and 4 (doors.lua).
+		return core.get_item_group(node.name, "door_iron") == 0 or node.name:match("_[bt]_[24]$") ~= nil
 	end
 	if not def then return false end
 	if (def.walkable or (def.collision_box and def.collision_box.type ~= "none"))

@@ -87,20 +87,29 @@ local function wooden_door_at(pos)
 	end
 end
 
--- What crossing a wooden door's cell by `entry` and out by `exit` takes (see
--- doors.crossing), where `pos` is either half of the door. nil when there is
--- no judgeable wooden door there.
-local function door_crossing(pos, entry, exit)
-	local node = wooden_door_at(pos) and core.get_node_or_nil(pos)
-	if not node then return nil end
-	return doors.crossing(node, core.registered_nodes[node.name],
-		doors.sides_toward(pos, entry), doors.sides_toward(pos, exit))
-end
-
 local function iron_door_at(pos)
 	local node = core.get_node_or_nil(pos)
 	return node and core.get_item_group(node.name, "door") > 0
 		and core.get_item_group(node.name, "door_iron") > 0 and pos
+end
+
+-- Any door: wooden ones the villager works, iron ones it walks through only
+-- while a player has them open.
+local function door_at(pos)
+	return wooden_door_at(pos) or iron_door_at(pos)
+end
+
+-- What crossing a door's cell by `entry` and out by `exit` takes (see
+-- doors.crossing), where `pos` is either half of the door. nil when there is
+-- no judgeable door there. An iron door is never toggled: it is crossed as
+-- it stands, or not at all.
+local function door_crossing(pos, entry, exit)
+	local node = door_at(pos) and core.get_node_or_nil(pos)
+	if not node then return nil end
+	local verdict = doors.crossing(node, core.registered_nodes[node.name],
+		doors.sides_toward(pos, entry), doors.sides_toward(pos, exit))
+	if verdict == "toggle" and iron_door_at(pos) then return false end
+	return verdict
 end
 
 local function door_is_in_use(door, ignored_object)
@@ -192,6 +201,34 @@ local function has_claimed_bed(self)
 end
 
 local has_claimed_jobsite = common.has_claimed_jobsite
+
+-- A player's respawn bed: mcl_spawn writes the player's name into the meta of
+-- the half the player clicked, but vanilla's bed search (find_closest_bed)
+-- reads only the top, so a bed set from its foot looked free to a villager.
+local function is_bed_bottom(pos)
+	local node = pos and core.get_node_or_nil(pos)
+	return node ~= nil and core.get_item_group(node.name, "bed") > 0 and node.name:find("_bottom", 1, true) ~= nil
+end
+
+local function player_bed(bottom)
+	if core.get_meta(bottom):get_string("player") ~= "" then return true end
+	local top = mcl_beds.get_bed_top(bottom)
+	return top ~= nil and core.get_meta(top):get_string("player") ~= ""
+end
+
+-- The nearest bed within vanilla's 48 that neither a villager nor a player holds.
+local BED_SEARCH = 48
+local function free_bed_near(pos)
+	local best, best_distance
+	local found = core.find_nodes_in_area(vector.subtract(pos, BED_SEARCH), vector.add(pos, BED_SEARCH), {"group:bed"})
+	for _, bed in ipairs(found or {}) do
+		if is_bed_bottom(bed) and core.get_meta(bed):get_string("villager") == "" and not player_bed(bed) then
+			local distance = vector.distance(pos, bed)
+			if not best_distance or distance < best_distance then best, best_distance = bed, distance end
+		end
+	end
+	return best
+end
 
 local has_farm_target = common.has_farm_target
 
@@ -339,14 +376,37 @@ local function path_cost(path)
 	return cost
 end
 
+-- The edge of the villager's own cell that a door's leaf lies on, when it
+-- stands in a door's cell (beside its leaf), or nil.
+local function own_door_leaf(origin)
+	for y = origin.y - 1, origin.y + 1 do
+		local node = core.get_node_or_nil({x = origin.x, y = y, z = origin.z})
+		if node and core.get_item_group(node.name, "door") > 0 then
+			return (doors.leaf_sides(node, core.registered_nodes[node.name]))
+		end
+	end
+end
+
 local function nearest_walk_position(pos)
 	local origin = vector.round(pos)
+	-- A villager pressed against an iron door stands in the door's cell, which
+	-- is no walk position. The nearest one may be across the leaf, inside: the
+	-- planner then started there, found the way in free, and the villager
+	-- pushed at the door for ever (the Mod world, 2026-11-30). Never start
+	-- across the leaf of the door it stands beside.
+	local leaf = own_door_leaf(origin)
 	local best, best_distance
 	for x = origin.x - 1, origin.x + 1 do
 		for y = origin.y - 2, origin.y + 2 do
 			for z = origin.z - 1, origin.z + 1 do
 				local candidate = {x = x, y = y, z = z}
-				if cells.can_stand(candidate) then
+				local across = false
+				if leaf then
+					for _, side in ipairs(doors.sides_toward(origin, candidate)) do
+						if side == leaf then across = true end
+					end
+				end
+				if not across and cells.can_stand(candidate) then
 					local dx, dy, dz = x - pos.x, y - pos.y, z - pos.z
 					local distance = dx * dx + dy * dy + dz * dz
 					if not best_distance or distance < best_distance then
@@ -427,7 +487,7 @@ local function plan_stair_route(self, candidates, avoid, on_progress)
 		clear = cells.can_move,
 		-- A door's leaf can block a turn inside its cell even when it clears a
 		-- straight crossing, or the reverse (#121).
-		gate = wooden_door_at,
+		gate = door_at,
 		crossing = function(from_pos, door, to_pos)
 			return door_crossing(door, from_pos, to_pos) ~= false
 		end,
@@ -543,6 +603,64 @@ end
 
 -- Sets the villager walking the planner's `path`: waypoints, door actions, and
 -- the follower (follower.lua) in state gowp.
+-- A claimed bed or jobsite no route reaches is let go (a player's house shut
+-- with an iron door, the Mod world 2026-11-30), after this many searches in a
+-- row found none, so the villager stops trying and another place can be had.
+-- Only searches within BUDGET_FULL_REACH count: a villager far from home has
+-- not shown its claim to be shut off.
+local CLAIM_ROUTES = {_villages_bed_route = "bed", _villages_job_route = "jobsite"}
+local function unreachable_tries()
+	return tonumber(core.settings and core.settings:get("living_villages_unreachable_claim_tries")) or 5
+end
+local claim_released = {}
+
+local function release_claim(self, kind)
+	local pos = kind == "bed" and self._bed or self._jobsite
+	if not pos then return end
+	local node = core.get_node_or_nil(pos)
+	if node and self._id and core.get_meta(pos):get_string("villager") == self._id then
+		core.get_meta(pos):set_string("villager", "")
+	end
+	if kind == "bed" then
+		self._bed = nil
+		self._villages_bed_exit, self._villages_bed_exit_bed = nil, nil
+		if self.order == "sleep" then self.order = nil end
+	else
+		self._jobsite = nil
+	end
+	core.log("action", string.format("[living_villages] villager %s lets go of its %s at %s: no way there",
+		tostring(self._id), kind, core.pos_to_string(pos)))
+	for _, callback in ipairs(claim_released) do callback(self, kind, pos) end
+end
+
+-- Counts a search for the route to a claim: `found`, or the planner's report.
+local function note_claim_route(self, route_field, found, report)
+	local kind = CLAIM_ROUTES[route_field]
+	local claim = kind == "bed" and self._bed or kind == "jobsite" and self._jobsite or nil
+	if not claim then return end
+	local record = self._villages_unreachable or {}
+	if found then
+		record[kind] = nil
+		self._villages_unreachable = next(record) and record or nil
+		return
+	end
+	if not report or (report.status ~= "unreachable" and report.status ~= "search_limit")
+		or not report.reach or report.reach > BUDGET_FULL_REACH then
+		return
+	end
+	local at = core.pos_to_string(claim)
+	local entry = record[kind]
+	if not entry or entry.at ~= at then entry = {at = at, count = 0} end
+	entry.count = entry.count + 1
+	record[kind] = entry
+	self._villages_unreachable = record
+	if entry.count >= unreachable_tries() then
+		record[kind] = nil
+		self._villages_unreachable = next(record) and record or nil
+		release_claim(self, kind)
+	end
+end
+
 local function start_route(self, target, path, arrived, route_field, route_id)
 	if not path or #path == 0 then return false end
 	local waypoints = {}
@@ -556,7 +674,7 @@ local function start_route(self, target, path, arrived, route_field, route_id)
 	local trailing_door
 	-- A villager standing in the door's own cell (i == 1) opens it from there.
 	for i = 1, #waypoints do
-		local door = (i > 1 or waypoints[2]) and wooden_door_at(waypoints[i].pos)
+		local door = (i > 1 or waypoints[2]) and door_at(waypoints[i].pos)
 		if door then
 			waypoints[math.max(i - 1, 1)].action = {type = "door", action = "open", target = vector.new(door)}
 			if waypoints[i + 1] then
@@ -647,6 +765,7 @@ local function plan_route_later(self, route_field, route_id, candidates, opts)
 				self._villages_far_failed = nil
 				route.replans = opts.replans
 				route.target = vector.new(target)
+				note_claim_route(self, route_field, true)
 				if start_route(self, target, path,
 					arrival_callback(route_field, route_id, target, opts.callback, opts.sleep),
 					route_field, route_id) then
@@ -670,6 +789,7 @@ local function plan_route_later(self, route_field, route_id, candidates, opts)
 			end
 			self._pf_last_failed = os.time() + ((wait or FAILURE_WAIT) - FAILURE_WAIT)
 			fail(self, route_field, failure or opts.reason, opts.fail_target, wait, report)
+			note_claim_route(self, route_field, false, report)
 		end, {
 			valid = function() return current() and self.object:get_pos() ~= nil end,
 			on_error = function(message)
@@ -788,6 +908,34 @@ local TRIP_FIELDS = {
 	"_villages_job_search_diagnostics",
 }
 
+-- What the walk in progress needs of the door its action names (see
+-- door_crossing): nil when there is no route to judge it by.
+local function door_verdict(self, action)
+	-- The mover leaves its entry waypoint with the door cell and the
+	-- waypoint beyond it next. Vanilla would open a closed door and leave
+	-- an open one, whichever way its leaf lies (#121).
+	local entry = self.current_target and self.current_target.pos
+	-- The mover may fire a second open action from the door cell itself,
+	-- where the way the villager came in is no longer visible. Judge it
+	-- by the entry the first action saw, so the two never disagree.
+	if entry and entry.x == action.target.x and entry.z == action.target.z then
+		local seen = self._villages_door_entry
+		entry = seen and same_pos(seen.door, action.target) and seen.entry or nil
+		self._villages_door_entry = nil
+	elseif entry then
+		self._villages_door_entry = {door = vector.new(action.target), entry = vector.new(entry)}
+	end
+	local exit
+	for _, waypoint in ipairs(self.waypoints or {}) do
+		if waypoint.pos and (waypoint.pos.x ~= action.target.x or waypoint.pos.z ~= action.target.z) then
+			exit = waypoint.pos
+			break
+		end
+	end
+	if not (entry and exit) then return nil end
+	return door_crossing(action.target, entry, exit)
+end
+
 local function install(def)
 	local original_custom = def.do_custom
 	local original_activate = def.on_activate
@@ -844,30 +992,19 @@ local function install(def)
 	end
 
 	def.do_pathfind_action = function(self, action)
+		if action and action.type == "door" and action.target and iron_door_at(action.target) then
+			-- A villager never works an iron door. It walks through one a player
+			-- left open, and gives the walk up when it finds it shut.
+			if action.action ~= "open" then return end
+			local verdict = door_verdict(self, action)
+			if verdict == "keep" then return end
+			if verdict == nil and doors.variant(core.get_node_or_nil(action.target).name) then return end
+			self._villages_blocked_door = vector.new(action.target)
+			return
+		end
 		if action and action.type == "door" and action.action == "open"
 			and action.target and wooden_door_at(action.target) then
-			-- The mover leaves its entry waypoint with the door cell and the
-			-- waypoint beyond it next. Vanilla would open a closed door and leave
-			-- an open one, whichever way its leaf lies (#121).
-			local entry = self.current_target and self.current_target.pos
-			-- The mover may fire a second open action from the door cell itself,
-			-- where the way the villager came in is no longer visible. Judge it
-			-- by the entry the first action saw, so the two never disagree.
-			if entry and entry.x == action.target.x and entry.z == action.target.z then
-				local seen = self._villages_door_entry
-				entry = seen and same_pos(seen.door, action.target) and seen.entry or nil
-				self._villages_door_entry = nil
-			elseif entry then
-				self._villages_door_entry = {door = vector.new(action.target), entry = vector.new(entry)}
-			end
-			local exit
-			for _, waypoint in ipairs(self.waypoints or {}) do
-				if waypoint.pos and (waypoint.pos.x ~= action.target.x or waypoint.pos.z ~= action.target.z) then
-					exit = waypoint.pos
-					break
-				end
-			end
-			local verdict = entry and exit and door_crossing(action.target, entry, exit)
+			local verdict = door_verdict(self, action)
 			if verdict == "keep" then return end
 			if verdict == "toggle" then
 				local open = doors.variant(core.get_node_or_nil(action.target).name)
@@ -880,14 +1017,6 @@ local function install(def)
 				self._villages_blocked_door = vector.new(action.target)
 				return
 			end
-		end
-		if action and action.type == "door" and action.action == "open"
-			and action.target and iron_door_at(action.target) then
-			-- The door changed after planning or was replaced with an iron door.
-			-- Do not keep retrying an action that cannot succeed; the next custom
-			-- tick replans around it or records a bounded route failure.
-			self._villages_blocked_door = vector.new(action.target)
-			return
 		end
 		if action and action.type == "door" and action.action == "close"
 			and action.target and wooden_door_at(action.target) and door_is_in_use(action.target, self.object) then
@@ -907,6 +1036,14 @@ local function install(def)
 	def.gopath = function(self, target, callback_arrived, prioritised, market_token)
 		-- Like vanilla's, a request does not interrupt a walk in progress.
 		if self.state == PATHFINDING then return end
+		-- A villager with no bed is sent to the nearest bed vanilla takes for
+		-- free. A player's respawn bed is not: walk to the nearest truly free
+		-- one instead, where vanilla's next search finds it beside it.
+		if not self._bed and is_bed_bottom(target) and player_bed(target) then
+			local pos = self.object:get_pos()
+			target = pos and free_bed_near(pos)
+			if not target then return false end
+		end
 		local destination
 		local selected = job_selections[self]
 		job_selections[self] = nil
@@ -1093,6 +1230,17 @@ local function install(def)
 
 	custom = function(self, dtime)
 		local result = original_custom(self, dtime)
+		-- Vanilla claims the bed it stands beside when its search found it free,
+		-- a player's respawn bed set from its foot too. Let that go at once.
+		if self._bed and is_bed_bottom(self._bed) and player_bed(self._bed) then
+			if self._id and core.get_meta(self._bed):get_string("villager") == self._id then
+				core.get_meta(self._bed):set_string("villager", "")
+			end
+			core.log("action", string.format("[living_villages] villager %s leaves the player's bed at %s",
+				tostring(self._id), core.pos_to_string(self._bed)))
+			self._bed = nil
+			if self.order == "sleep" then self.order = nil end
+		end
 		-- The global step is the authoritative cleanup path. This also keeps
 		-- standalone callers responsive in environments without global steps.
 		if not core.register_globalstep then flush_deferred_door_closes() end
@@ -1228,6 +1376,11 @@ return install, {
 	nodes_for_reach = nodes_for_reach,
 	backoff_seconds = backoff_seconds,
 	cancel_goto = cancel_goto,
+	-- fn(villager, kind, pos) after a villager let go of a bed or jobsite
+	-- (kind "bed" or "jobsite") no route reached.
+	on_claim_released = function(fn) table.insert(claim_released, fn) end,
+	-- Where a route from a villager at a position starts.
+	walk_start = nearest_walk_position,
 	-- A trip to the job block job_seek.lua chose, or a failed route when it
 	-- cannot be reached.
 	seek_job = function(self, site, on_arrival)

@@ -41,6 +41,10 @@ living_villages_route_range (Route planner range) int 48 8 96
 # than 48 nodes out get more, in proportion to the square of the distance, up
 # to five times this (#252).
 living_villages_route_max_nodes (Route planner node cap) int 4096 256 32768
+# Searches in a row that find no way to a villager's claimed bed or job block
+# within 48 nodes before it lets the claim go, as when a player shuts a house
+# with an iron door.
+living_villages_unreachable_claim_tries (Failed searches before an unreachable claim is released) int 5 1 100
 
 # Game days a villager child takes to grow up (#177). VoxeLibre's own is
 # about a minute. Counted in time the child is loaded and active, so it

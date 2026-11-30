@@ -339,6 +339,14 @@ function M.claim_stash(self)
 	return nil
 end
 
+-- Lets go of its stash, with what is in it, as the bed it came with (navigation.lua:
+-- a bed no route reached).
+function M.release_stash(self)
+	local current = self._villages_stash
+	if current and owned_by(current, self) then set_owner(current, nil, nil) end
+	self._villages_stash = nil
+end
+
 -- Foods, most points first.
 local FOODS_BY_POINTS = {}
 for item in pairs(food.POINTS) do FOODS_BY_POINTS[#FOODS_BY_POINTS + 1] = item end

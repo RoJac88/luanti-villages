@@ -28,12 +28,16 @@ local defs = {
 	["mcl_core:lava_source"] = {walkable = true, damage_per_second = 8},
 	["mcl_doors:wooden_door_b_1"] = {walkable = true},
 	["mcl_doors:iron_door_b_1"] = {walkable = true},
+	["mcl_doors:iron_door_b_2"] = {walkable = true},
+	["mcl_doors:iron_door_b_4"] = {walkable = true},
 }
 local groups = {
 	["mcl_fences:fence"] = {fence = 1}, ["mcl_wool:carpet"] = {carpet = 1}, ["mcl_fire:fire"] = {fire = 1},
 	["mcl_stairs:slab_wood"] = {slab = 1}, ["mcl_stairs:slab_wood_top"] = {slab = 1, slab_top = 1},
 	["mcl_stairs:slab_cobble"] = {slab = 1},
 	["mcl_doors:wooden_door_b_1"] = {door = 1}, ["mcl_doors:iron_door_b_1"] = {door = 1, door_iron = 1},
+	["mcl_doors:iron_door_b_2"] = {door = 1, door_iron = 1},
+	["mcl_doors:iron_door_b_4"] = {door = 1, door_iron = 1},
 }
 -- mcl_decor/src/paths.lua generates these nodes from tpl_path: the visible
 -- cobbles are uneven, but the collision box is one sixteenth high over a floor.
@@ -206,13 +210,18 @@ assert(cells.can_stand({x = 0, y = 1, z = 0}), "feet in carpet")
 put(0, 1, 0, "air"); put(0, 2, 0, "mcl_wool:carpet")
 assert(not cells.can_stand({x = 0, y = 1, z = 0}), "carpet at head height blocks")
 
--- A wooden door is passable, an iron one not, fire and water never.
+-- A wooden door is passable, an iron one only while open, fire and water never.
 world = {}; put(0, 0, 0, "mcl_core:stone")
 put(0, 1, 0, "mcl_doors:wooden_door_b_1")
 assert(cells.can_stand({x = 0, y = 1, z = 0}), "wooden door")
 assert(not cells.is_open({x = 0, y = 1, z = 0}), "a door is not open unless asked")
 put(0, 1, 0, "mcl_doors:iron_door_b_1")
 assert(not cells.can_stand({x = 0, y = 1, z = 0}), "iron door")
+put(0, 1, 0, "mcl_doors:iron_door_b_2")
+assert(cells.can_stand({x = 0, y = 1, z = 0}), "open iron door")
+assert(not cells.is_open({x = 0, y = 1, z = 0}), "an open iron door is not open unless asked")
+put(0, 1, 0, "mcl_doors:iron_door_b_4")
+assert(cells.can_stand({x = 0, y = 1, z = 0}), "open mirrored iron door")
 put(0, 1, 0, "mcl_fire:fire")
 assert(not cells.can_stand({x = 0, y = 1, z = 0}), "fire")
 put(0, 1, 0, "mcl_core:water_source")
