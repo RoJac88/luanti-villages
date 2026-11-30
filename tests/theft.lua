@@ -123,4 +123,50 @@ assert(metas[key(chest)].villages_missing == nil, "the owner looked")
 settings.living_villages_economy = false
 assert(#theft.taken(gossip, chest, stack("mcl_farming:bread", 1), pat) == 0)
 
+-- Taking a villager's bed as a respawn point is theft, economy or not: the owner and
+-- the villagers in sight hold it against the player; an owner not loaded hears later.
+do
+	local bed_theft = dofile("theft.lua")
+	local bed_noted = {}
+	local bed_gossip = {add = function(v, name, kind) bed_noted[#bed_noted + 1] = {v._id, name, kind} end}
+	local spawn_calls = 0
+	mcl_beds = {get_bed_bottom = function(pos) return {x = pos.x, y = pos.y, z = pos.z - 1} end}
+	mcl_spawn = {set_player_spawn_pos = function(p, pos, on_bed)
+		spawn_calls = spawn_calls + 1
+		if on_bed then
+			minetest.get_meta(pos):set_string("player", p:get_player_name())
+			minetest.get_meta(mcl_beds.get_bed_bottom(pos)):set_string("villager", "")
+		end
+		return true
+	end}
+	local def = {do_custom = function() return "vanilla" end}
+	bed_theft.install(bed_gossip, def)
+	objects = {}
+	local owner = villager("bed-owner", {x = 100, y = 0, z = 2})
+	local onlooker = villager("onlooker", {x = 104, y = 0, z = 0})
+	local bed_top, bed_bottom = {x = 100, y = 0, z = 1}, {x = 100, y = 0, z = 0}
+	minetest.get_meta(bed_bottom):set_string("villager", "bed-owner")
+	local thief = player("thief", {x = 101, y = 0, z = 1})
+	assert(mcl_spawn.set_player_spawn_pos(thief, bed_top, true, true) and spawn_calls == 1)
+	assert(#bed_noted == 2, "the owner and the onlooker")
+	local who = {}
+	for _, n in ipairs(bed_noted) do who[n[1]] = n[2] == "thief" and n[3] == "minor_negative" end
+	assert(who["bed-owner"] and who["onlooker"])
+	-- The player's own bed again: no villager held it, no theft.
+	bed_noted = {}
+	mcl_spawn.set_player_spawn_pos(thief, bed_top, true, true)
+	assert(#bed_noted == 0)
+	-- The owner far away hears when it next runs.
+	objects = {}
+	minetest.get_meta(bed_bottom):set_string("villager", "away-owner")
+	mcl_spawn.set_player_spawn_pos(player("other", {x = 101, y = 0, z = 1}), bed_top, true, true)
+	assert(#bed_noted == 0)
+	local away = villager("away-owner", {x = 0, y = 0, z = 0})
+	assert(def.do_custom(away, 0.1) == "vanilla")
+	assert(#bed_noted == 1 and bed_noted[1][1] == "away-owner" and bed_noted[1][2] == "other")
+	def.do_custom(away, 0.1)
+	assert(#bed_noted == 1, "heard once")
+	mcl_spawn, mcl_beds = nil, nil
+end
+
 print("theft.lua: ok")

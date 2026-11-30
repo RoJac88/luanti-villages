@@ -4,6 +4,8 @@ local support_node = "stone"
 local wooden_door = false
 local door_name, door_param2 = "mcl_doors:wooden_door_b_1", nil
 local iron_door = false
+local iron_door_param2 = nil
+local iron_door_name = "mcl_doors:iron_door_b_1"
 local glass_pane = false
 local low_ceiling = false
 local timeofday = 0.8
@@ -39,6 +41,7 @@ minetest = {
 		["mcl_composters:composter"] = {walkable = true},
 		["mcl_doors:wooden_door_b_1"] = {walkable = false, liquidtype = "none"},
 		["mcl_doors:iron_door_b_1"] = {walkable = false, liquidtype = "none"},
+		["mcl_doors:iron_door_b_2"] = {walkable = false, liquidtype = "none"},
 		["mcl_panes:glass_pane"] = {walkable = false, liquidtype = "none", collision_box = {type = "fixed"}},
 		["test:low_slab"] = {walkable = true, collision_box = {type = "fixed", fixed = {-0.5, -0.5, -0.5, 0.5, 0, 0.5}}},
 		["test:stair"] = {walkable = true, collision_box = {type = "fixed", fixed = {-0.5, -0.5, -0.5, 0.5, 0.5, 0.5}}},
@@ -71,7 +74,7 @@ minetest = {
 			return {name = "mcl_panes:glass_pane"}
 		end
 		if iron_door and pos.x == 1 and pos.y == 0 and pos.z == 0 then
-			return {name = "mcl_doors:iron_door_b_1"}
+			return {name = iron_door_name, param2 = iron_door_param2}
 		end
 		if wooden_door and pos.x == 1 and pos.y == 0 and pos.z == 0 then
 			return {name = door_name, param2 = door_param2}
@@ -85,6 +88,7 @@ minetest = {
 		return {name = "air"}
 	end,
 	find_node_near = function() return nil end,
+	get_meta = function() return {get_string = function() return "" end, set_string = function() end} end,
 	find_nodes_in_area = function(minp, maxp, nodenames)
 		if nodenames[1] == "group:water" then
 			water_scans = water_scans + 1
@@ -594,7 +598,7 @@ minetest.get_meta = function(pos)
 			and (pos.x == 0 or (jobsite_claimed and pos.x == 10)) then return "villager-1" end
 		if name == "player" and top_claimed_by_player and pos.y == 1 then return "player" end
 		return ""
-	end}
+	end, set_string = function() end}
 end
 proactive_def.do_custom(proactive_entity, 0.1)
 settle()
@@ -614,6 +618,7 @@ proactive_def.do_custom(blocked_entity, 0.1)
 settle()
 assert(not blocked_entity._target)
 assert(not blocked_entity._villages_bed_route)
+assert(blocked_entity._bed == nil, "a player's respawn bed is let go")
 
 -- A villager already standing near its claimed bed at nightfall needs no
 -- trip, but must still get order = "sleep" promptly rather than waiting on
@@ -931,6 +936,19 @@ settle()
 assert(changed_door_entity.state == "gowp" and changed_door_entity._villages_bed_route.replans == 1)
 iron_door = false
 
+-- A villager pressed against an iron door stands in the door's cell. Its walk
+-- starts on its own side of the leaf, never across it inside the house, where
+-- the way on looked free and it pushed at the door for ever (the Mod world).
+-- param2 3 puts the leaf on the east edge; the cell east of the door is nearest.
+iron_door, iron_door_param2 = true, 3
+local start = nav.walk_start({x = 1.05, y = 0.5, z = 0})
+assert(start and start.x <= 1, "a walk must not start across the iron door's leaf")
+-- Without the door the nearest cell is east, as before.
+iron_door = false
+start = nav.walk_start({x = 1.05, y = 0.5, z = 0})
+assert(start.x == 1 or start.x == 2)
+iron_door, iron_door_param2 = false, nil
+
 -- A work-period interruption invalidates a farm route and its chosen crop as
 -- one unit, so farmer.lua can choose a fresh crop next time work begins.
 timeofday = 0.7
@@ -1135,6 +1153,24 @@ turn_def.do_pathfind_action({object = {set_velocity = function() end}}, open_doo
 assert(#turn_actions == 1 and turn_actions[1] == open_door)
 wooden_door = false
 door_name, door_param2 = "mcl_doors:wooden_door_b_1", nil
+
+-- An iron door is walked through while a player has it open, and never worked:
+-- open with its leaf on the east edge, a straight crossing from the north is clear.
+iron_door, iron_door_name, iron_door_param2 = true, "mcl_doors:iron_door_b_2", 3
+turn_actions = {}
+local through_iron = door_walker({x = 1, y = 0, z = -1}, {x = 1, y = 0, z = 1})
+turn_def.do_pathfind_action(through_iron, open_door)
+assert(#turn_actions == 0 and not through_iron._villages_blocked_door, "an open iron door is crossed as it stands")
+-- Shut (leaf on the north edge), the walk gives up rather than open it.
+iron_door, iron_door_name, iron_door_param2 = true, "mcl_doors:iron_door_b_1", 0
+local shut_iron = door_walker({x = 1, y = 0, z = -1}, {x = 1, y = 0, z = 1})
+turn_def.do_pathfind_action(shut_iron, open_door)
+assert(#turn_actions == 0 and shut_iron._villages_blocked_door, "a shut iron door ends the walk")
+-- Nor does a villager close one behind it.
+turn_def.do_pathfind_action(door_walker({x = 1, y = 0, z = 1}, {x = 1, y = 0, z = 2}),
+	{type = "door", action = "close", target = {x = 1, y = 0, z = 0}})
+assert(#turn_actions == 0, "a villager never closes an iron door")
+iron_door, iron_door_param2 = false, nil
 
 -- A canceled or superseded route must not run its old arrival callback.
 local ownership_def = {
@@ -1742,5 +1778,103 @@ do
 end
 
 math.random = real_random
+
+-- A claimed bed no route reaches (a house shut with an iron door, the Mod world)
+-- is let go after living_villages_unreachable_claim_tries searches in a row find
+-- none, and a found route starts the count over.
+do
+	local walled_node = minetest.get_node_or_nil
+	local claimed = {["0:0:0"] = "shut-in"}
+	local saved_meta = minetest.get_meta
+	minetest.get_meta = function(pos)
+		local k = pos.x .. ":" .. pos.y .. ":" .. pos.z
+		return {
+			get_string = function(_, name) return name == "villager" and claimed[k] or "" end,
+			set_string = function(_, name, value) if name == "villager" then claimed[k] = value end end,
+		}
+	end
+	local walled = true
+	minetest.get_node_or_nil = function(pos)
+		if walled and (pos.y == 0 or pos.y == 1) and math.max(math.abs(pos.x), math.abs(pos.z)) == 2 then
+			return {name = "stone"}
+		end
+		return walled_node(pos)
+	end
+	setting_values.living_villages_unreachable_claim_tries = "3"
+	setting_values.living_villages_route_max_nodes = "300"
+	local release_def = {on_activate = function() end, do_custom = function() end}
+	local install_release, release_api = dofile("navigation.lua")
+	install_release(release_def)
+	local released = {}
+	release_api.on_claim_released(function(_, kind, pos) table.insert(released, {kind = kind, pos = pos}) end)
+	local shut_in = {
+		_id = "shut-in", _bed = {x = 0, y = 0, z = 0}, state = "stand",
+		object = {get_pos = function() return {x = 5, y = 0.5, z = 0} end, set_velocity = function() end},
+	}
+	timeofday = 0.8
+	local function try()
+		now = now + 100
+		shut_in.state = "stand"
+		release_def.gopath(shut_in, shut_in._bed, nil, true)
+		settle()
+	end
+	try()
+	try()
+	assert(shut_in._bed and #released == 0 and shut_in._villages_unreachable.bed.count == 2)
+	-- The house opened for a while: the count starts over.
+	walled = false
+	try()
+	assert(shut_in._villages_unreachable == nil, "a found route clears the count")
+	walled = true
+	try(); try()
+	assert(shut_in._bed and #released == 0)
+	try()
+	assert(shut_in._bed == nil and claimed["0:0:0"] == "", "the bed is let go")
+	assert(#released == 1 and released[1].kind == "bed" and released[1].pos.x == 0)
+	minetest.get_node_or_nil, minetest.get_meta = walled_node, saved_meta
+	setting_values.living_villages_unreachable_claim_tries = nil
+	setting_values.living_villages_route_max_nodes = nil
+end
+
+-- A player's respawn bed set from its foot: mcl_spawn names the player in the
+-- bottom's meta, vanilla's search reads only the top. A bedless villager sent
+-- there walks to the nearest free bed instead, and one that claimed it lets go.
+do
+	local saved_node, saved_meta, saved_find = minetest.get_node_or_nil, minetest.get_meta, minetest.find_nodes_in_area
+	local beds = {["0:0:0"] = true, ["0:0:8"] = true}
+	local metas = {["0:0:0"] = {player = "singleplayer"}, ["0:0:8"] = {}}
+	minetest.get_node_or_nil = function(pos)
+		if beds[pos.x .. ":" .. pos.y .. ":" .. pos.z] then return {name = "mcl_beds:bed_red_bottom"} end
+		if pos.y == -1 then return {name = "stone"} end
+		return {name = "air"}
+	end
+	minetest.get_meta = function(pos)
+		local m = metas[pos.x .. ":" .. pos.y .. ":" .. pos.z] or {}
+		return {
+			get_string = function(_, name) return m[name] or "" end,
+			set_string = function(_, name, value) m[name] = value end,
+		}
+	end
+	minetest.find_nodes_in_area = function() return {{x = 0, y = 0, z = 0}, {x = 0, y = 0, z = 8}} end
+	vector.add = vector.add or function(a, n) return {x = a.x + n, y = a.y + n, z = a.z + n} end
+	vector.subtract = vector.subtract or function(a, n) return {x = a.x - n, y = a.y - n, z = a.z - n} end
+	local bed_def = {on_activate = function() end, do_custom = function() end}
+	dofile("navigation.lua")(bed_def)
+	local bedless = {
+		_id = "bedless", state = "stand",
+		object = {get_pos = function() return {x = 4, y = 0.5, z = 0} end, set_velocity = function() end},
+	}
+	timeofday = 0.8
+	assert(bed_def.gopath(bedless, {x = 0, y = 0, z = 0}, nil, true))
+	settle()
+	local route = bedless._villages_goto_route
+	assert(route and route.goal.z == 8, "sent to the free bed, not the player's")
+	-- Vanilla claimed it anyway, standing beside it: let go.
+	metas["0:0:0"].villager = "bedless"
+	bedless._bed, bedless.state = {x = 0, y = 0, z = 0}, "stand"
+	bed_def.do_custom(bedless, 0.1)
+	assert(bedless._bed == nil and metas["0:0:0"].villager == "", "the player's bed is let go")
+	minetest.get_node_or_nil, minetest.get_meta, minetest.find_nodes_in_area = saved_node, saved_meta, saved_find
+end
 
 print("navigation.lua: ok")
