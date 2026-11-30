@@ -42,11 +42,16 @@ function doors.leaf_side(def, facedir)
 	return x > 0 and "e" or "w"
 end
 
--- mcl_doors names its variants _b_/_t_ 1 (closed), 2 (open), then 3 and 4 for
--- the mirrored pair. Returns whether the door is open and whether it is mirrored.
-function doors.variant(name)
+-- VoxeLibre's mcl_doors names its variants _b_/_t_ 1 (closed), 2 (open), then 3
+-- and 4 for the mirrored pair. Returns whether the door is open and whether it
+-- is mirrored. Mineclonia's names only 1 and 2 and swaps them on every toggle,
+-- whichever way the door hangs, so there the name says neither: its state is the
+-- door's meta (is_open, is_mirrored), which the caller passes as `state`
+-- ({open, mirrored}, cells.door_state). The leaf turns the same way in both games.
+function doors.variant(name, state)
 	local number = name and name:match("_[bt]_([1-4])$")
 	if not number then return nil end
+	if state then return state.open == true, state.mirrored == true end
 	number = tonumber(number)
 	return number % 2 == 0, number > 2
 end
@@ -59,9 +64,9 @@ local function toggled_facedir(facedir, open, mirrored)
 end
 
 -- The leaf's edge now and after a toggle, or nil when the door's geometry is
--- not one this module understands.
-function doors.leaf_sides(node, def)
-	local open, mirrored = doors.variant(node and node.name)
+-- not one this module understands. `state` as for doors.variant.
+function doors.leaf_sides(node, def, state)
+	local open, mirrored = doors.variant(node and node.name, state)
 	if open == nil then return nil end
 	local facedir = (node.param2 or 0) % 4
 	local current = doors.leaf_side(def, facedir)
@@ -92,8 +97,9 @@ end
 -- "toggle" it, or false when neither state lets them through. nil means the
 -- door is not one this module can judge, and the caller should act as vanilla
 -- does. An open door is preferred, as vanilla opens every closed door it meets.
-function doors.crossing(node, def, entry, exit)
-	local current, toggled, open = doors.leaf_sides(node, def)
+-- `state` as for doors.variant.
+function doors.crossing(node, def, entry, exit, state)
+	local current, toggled, open = doors.leaf_sides(node, def, state)
 	if not current then return nil end
 	local needed = {}
 	for _, side in ipairs(entry) do table.insert(needed, side) end

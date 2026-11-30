@@ -9,6 +9,8 @@
 local core = minetest
 
 local cells = {}
+local doors = dofile(core.get_modpath("living_villages") .. "/doors.lua")
+local game = dofile(core.get_modpath("living_villages") .. "/game.lua")
 
 -- living_villages adjusts the top of mobs_mc:villager's box to 1.92 (#311).
 local HALF_WIDTH = 0.3
@@ -157,6 +159,16 @@ end
 --
 -- `options.thin`: carpets and thin `group:path` overlays count as clear. They
 -- sit in the feet cell over a supporting floor; at head height they still block.
+-- A door's state as doors.variant takes it: on Mineclonia its meta, which alone
+-- says whether it is open (a door with none, as a village's schematic places it,
+-- is closed and not mirrored, as Mineclonia's mcl_doors.is_open has it); nil on
+-- VoxeLibre, where the node's name says.
+function cells.door_state(pos)
+	if not game.mineclonia then return nil end
+	local meta = core.get_meta(pos)
+	return {open = meta:get_int("is_open") == 1, mirrored = meta:get_int("is_mirrored") == 1}
+end
+
 -- `options.door`: a wooden door counts as clear, since the planner and the mover
 -- open it. An iron door only while it is open: a villager cannot work one, and a
 -- player shuts it to keep villagers out.
@@ -167,8 +179,8 @@ function cells.is_open(pos, options)
 	if options and options.thin and core.get_item_group(node.name, "carpet") > 0 then return true end
 	if core.get_item_group(node.name, "door") > 0 then
 		if not (options and options.door) then return false end
-		-- mcl_doors' open variants are _b_/_t_ 2 and 4 (doors.lua).
-		return core.get_item_group(node.name, "door_iron") == 0 or node.name:match("_[bt]_[24]$") ~= nil
+		if core.get_item_group(node.name, "door_iron") == 0 then return true end
+		return doors.variant(node.name, cells.door_state(pos)) == true
 	end
 	if not def then return false end
 	if (def.walkable or (def.collision_box and def.collision_box.type ~= "none"))
