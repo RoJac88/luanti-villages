@@ -100,10 +100,11 @@ assert(#list == 3)
 do
 	local wanderer = cow_at({x = 15, y = 1, z = 0}, {_villages_herder = "leather1"})
 	local runaway = cow_at({x = 25, y = 1, z = 0}, {_villages_herder = "leather1"})
-	local walked
-	wanderer.gopath = function(_, target) walked = target end
+	local walked, args
+	wanderer.gopath = function(_, target, ...) walked, args = target, {n = select("#", ...), ...} end
 	assert(herd.keep_near(jobsite, {wanderer, runaway, stray}) == 2)
 	assert(walked and vector.distance(walked, jobsite) <= 6, "walks home")
+	assert(args.n == 2 and args[1] == nil and args[2] == true, "VoxeLibre's gopath(target, callback, prioritised)")
 	assert(vector.distance(runaway.object:get_pos(), jobsite) <= 6, "set down beside the jobsite")
 	wanderer.object:remove()
 	runaway.object:remove()
@@ -155,5 +156,19 @@ assert((view.targets[WHEAT] or 0) >= herd.HERD_WHEAT)
 assert(view.targets[IRON_AXE] == 1 and view.targets[STONE_AXE] == 1)
 
 assert(herd.status(worker):find("cows", 1, true) and herd.status({_profession = "farmer"}) == "not a leatherworker")
+
+-- On Mineclonia a cow's gopath is (target, speed_bonus, animation): no `true`,
+-- which became its animation and crashed the server's next step.
+do
+	mobs_mc = {villager_base = {}}
+	local mcl_herd = dofile("herd.lua")
+	mobs_mc = nil
+	local wanderer = cow_at({x = 15, y = 1, z = 0}, {_villages_herder = "leather1"})
+	local walked, args
+	wanderer.gopath = function(_, target, ...) walked, args = target, {n = select("#", ...)} end
+	assert(mcl_herd.keep_near(jobsite, {wanderer}) == 1)
+	assert(walked and vector.distance(walked, jobsite) <= 6 and args.n == 0, "Mineclonia's gopath(target)")
+	wanderer.object:remove()
+end
 
 print("herd.lua: ok")

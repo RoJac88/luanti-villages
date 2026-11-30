@@ -153,6 +153,14 @@ Mineclonia keeps bed and job claims (POIs) in mod storage, outside the map. A te
 reused with only `map.sqlite` deleted keeps the old claims, and its villagers find every bed
 and job block taken.
 
+### Animals
+
+The leatherworker's herd (`herd.lua`) walks a cow that strays too far back with
+`cow:gopath(home, nil, true)`, VoxeLibre's (target, callback, prioritised). A cow's gopath on
+Mineclonia is Mineclonia's (target, speed_bonus, animation): `true` became the cow's walk
+animation and its next waypoint crashed the server (`effects.lua:234`, thinkpad world
+2026-11-30). On Mineclonia it is `cow:gopath(home)`.
+
 ### Village generation
 
 The mod's village planner replaces VoxeLibre's `settlements.create_site_plan`,
