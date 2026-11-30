@@ -1236,10 +1236,13 @@ local function install(def)
 			if self._id and core.get_meta(self._bed):get_string("villager") == self._id then
 				core.get_meta(self._bed):set_string("villager", "")
 			end
+			local bed = self._bed
 			core.log("action", string.format("[living_villages] villager %s leaves the player's bed at %s",
-				tostring(self._id), core.pos_to_string(self._bed)))
+				tostring(self._id), core.pos_to_string(bed)))
 			self._bed = nil
+			self._villages_bed_exit, self._villages_bed_exit_bed = nil, nil
 			if self.order == "sleep" then self.order = nil end
+			for _, callback in ipairs(claim_released) do callback(self, "bed", bed) end
 		end
 		-- The global step is the authoritative cleanup path. This also keeps
 		-- standalone callers responsive in environments without global steps.
