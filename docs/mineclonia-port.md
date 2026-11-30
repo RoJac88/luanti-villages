@@ -111,6 +111,17 @@ refuse walks to a job block, so vanilla never hands them a profession; Minecloni
 pass them by, and its job search mostly calls its pathfinder directly anyway. When those roles
 come to Mineclonia, they need another way to keep its job search off them.
 
+### Jumping (2026-11-30, thinkpad world)
+
+In a real Mineclonia village (seed 2001, savanna), villagers on a grass path hopped in place
+below the next block of ground and their walks ended "stopped short". `init.lua` set
+`jump_height` to 5, VoxeLibre's tuning. Mineclonia's physics is Minecraft's: `jump_height` is
+a launch speed of 8.4 (0.42 blocks a tick) against far stronger gravity, so 5 lifted a villager
+about 0.4 nodes, and only its 0.6 step height got it onto anything. A grass path is 15/16 high,
+so the full block beside it is a 1 1/16 step. Every villager had this, Mineclonia's own walks
+too. On Mineclonia `jump_height`, `walk_velocity` and `run_velocity` now stay Mineclonia's (it
+walks by `movement_speed`). The headless check's trip now ends with this step.
+
 Mineclonia keeps bed and job claims (POIs) in mod storage, outside the map. A test world
 reused with only `map.sqlite` deleted keeps the old claims, and its villagers find every bed
 and job block taken.
@@ -171,7 +182,7 @@ bell, adds 4 villagers and logs each one's place, profession, schedule, bed, job
 Mineclonia activity every 15 s. It passes when each claims a bed and a job block and walks at
 least 24 nodes, none of Mineclonia's `gopath` calls is kept from its pathfinder, and a trip of
 ours (villager 1 sent round a wall, through a gap at its far end, from 40 s) arrives at its
-target within 60 s. The platform is fenced so no villager wanders out of the loaded area. It also
+target within 60 s, up the full-block step from a grass path past the gap. The platform is fenced so no villager wanders out of the loaded area. It also
 lists the item names Mineclonia lacks. It needs `mcl_cozy`; by default it borrows VoxeLibre's
 (`LV_MCL_COZY` to change).
 

@@ -396,9 +396,15 @@ core.register_on_mods_loaded(function()
 	-- the jump, and a villager seen in play often bumps a single block and
 	-- falls back. 5 peaks at 0.95 m, which clears it with room to spare and is
 	-- still short of a 1.5-node fence.
-	def.jump_height = JUMP_HEIGHT
-	def.walk_velocity = WALK_VELOCITY
-	def.run_velocity = (def.run_velocity or 2 * VANILLA_WALK) * WALK_SCALE
+	-- Mineclonia's physics is Minecraft's: jump_height is a launch speed of 8.4
+	-- (0.42 blocks a tick) against far stronger gravity, so 5 there lifts a villager
+	-- 0.4 nodes and it hops in place below any full block it cannot step (0.6) onto.
+	-- It walks by movement_speed, never walk_velocity. Both stay Mineclonia's.
+	if not game.mineclonia then
+		def.jump_height = JUMP_HEIGHT
+		def.walk_velocity = WALK_VELOCITY
+		def.run_velocity = (def.run_velocity or 2 * VANILLA_WALK) * WALK_SCALE
+	end
 	local original_anim = table.copy(def.animation)
 	local original_child_anim = table.copy(def._child_animations)
 	local original_head_swivel = def.head_swivel
