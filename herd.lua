@@ -33,6 +33,7 @@ local common = dofile(core.get_modpath("living_villages") .. "/common.lua")
 local clock = dofile(core.get_modpath("living_villages") .. "/economy_clock.lua")
 local possessions = dofile(core.get_modpath("living_villages") .. "/possessions.lua")
 local wants = dofile(core.get_modpath("living_villages") .. "/wants.lua")
+local game = dofile(core.get_modpath("living_villages") .. "/game.lua")
 
 local COW = "mobs_mc:cow"
 local PROFESSION = "leatherworker"
@@ -175,7 +176,12 @@ function M.keep_near(jobsite, herd)
 			end
 		elseif distance > BOUND then
 			local home = M.spot(jobsite) or jobsite
-			if cow.gopath then
+			if cow.gopath and game.mineclonia then
+				-- Mineclonia's is gopath(target, speed_bonus, animation, ...): the
+				-- `true` below became the cow's animation, and its next waypoint
+				-- crashed the server (mcl_mobs effects.lua set_animation).
+				cow:gopath(home)
+			elseif cow.gopath then
 				cow:gopath(home, nil, true)
 			elseif cow.go_to_pos then
 				cow:go_to_pos(home)
