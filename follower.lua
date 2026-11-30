@@ -10,9 +10,18 @@
 -- wait: the follower ends the walk with a reason in `_villages_follow_failed`
 -- and navigation.lua plans again from where the villager stands. Any other
 -- route in state "gowp" is still vanilla's.
+--
+-- On Mineclonia (game.lua) the planner still lays the route, but Mineclonia's
+-- own navigation walks it, a leg of NATIVE_LEG waypoints at a time
+-- (`session_navigate`: its pathfinder, which works doors and jumps rises
+-- itself, but gives up on a long way round), since its physics move a mob by
+-- acceleration and its `waypoints` field is its own. `follow` polls it from
+-- init.lua's outermost do_custom, which skips Mineclonia's AI meanwhile so no
+-- activity of its own cancels the walk, and arrives or gives up as above.
 local core = minetest
 local cells = dofile(core.get_modpath("living_villages") .. "/cells.lua")
 local common = dofile(core.get_modpath("living_villages") .. "/common.lua")
+local game = dofile(core.get_modpath("living_villages") .. "/game.lua")
 
 -- Horizontal distance from a cell's centre that counts as having reached it.
 local REACH = 0.3
@@ -40,6 +49,14 @@ local FALL_HOLD_HEIGHT = 0.6
 -- pushed off its route (or loaded away from it).
 local OFF_ROUTE = 2.5
 local TWO_PI = 2 * math.pi
+-- Mineclonia's speed bonuses: its villagers walk at 0.5 and hurry at 0.6.
+local NATIVE_WALK, NATIVE_HURRY = 0.5, 0.6
+-- Arrived on Mineclonia: this near the final cell's centre, at its level; and
+-- at a leg's end this near it.
+local NATIVE_REACH = 0.8
+local NATIVE_LEG_REACH = 1.5
+-- Planner waypoints per leg Mineclonia's navigation walks.
+local NATIVE_LEG = 6
 
 local follower = {}
 
@@ -92,6 +109,13 @@ local function blocker_ahead(self, pos, dx, dz)
 end
 
 local function clear_walk(self)
+	local f = self._villages_follow
+	if f and f.native then
+		self._villages_native_walk = nil
+		self._navigation_session = nil
+		if self.cancel_navigation then self:cancel_navigation() end
+		if self.halt_in_tracks then self:halt_in_tracks() end
+	end
 	self.waypoints = nil
 	self._target = nil
 	self.current_target = nil
@@ -124,7 +148,8 @@ local function give_up(self, reason, blocker)
 end
 
 local function arrive(self)
-	local callback = self.callback_arrived
+	local f = self._villages_follow
+	local callback = self.callback_arrived or f and f.callback
 	clear_walk(self)
 	self.state = "stand"
 	self.order = "stand"
@@ -138,6 +163,33 @@ end
 function follower.begin(self, avoid)
 	local last = self.waypoints and self.waypoints[#self.waypoints] or self.current_target
 	self._villages_follow_failed = nil
+	if game.mineclonia then
+		local hurry = self.order == "sleep" or #(self.waypoints or {}) > 15
+		local final = last and last.pos and vector.new(last.pos) or nil
+		local path = {}
+		if self.current_target and self.current_target.pos then path[1] = vector.new(self.current_target.pos) end
+		for _, waypoint in ipairs(self.waypoints or {}) do
+			if waypoint.pos then path[#path + 1] = vector.new(waypoint.pos) end
+		end
+		-- Mineclonia's fields: its navigation would walk ours.
+		self.waypoints, self.current_target = nil, nil
+		-- The activity it was in is over; it picks another after the walk.
+		if self._active_activity then
+			self[self._active_activity] = nil
+			self._active_activity = nil
+		end
+		-- Mineclonia's navigation calls callback_arrived itself, at the end of
+		-- each partial path it walks: keep ours where only this module calls it.
+		local f = {
+			final = final, avoid = avoid, native = true, callback = self.callback_arrived,
+			path = path, leg = 0, bonus = hurry and NATIVE_HURRY or NATIVE_WALK,
+		}
+		self._villages_follow = f
+		self.callback_arrived = nil
+		self._villages_native_walk = true
+		follower.next_leg(self, f)
+		return
+	end
 	self._villages_follow = {
 		final = last and last.pos and vector.new(last.pos) or nil,
 		avoid = avoid, progress_pos = self.object:get_pos(), still = 0, blocked = 0,
@@ -281,8 +333,45 @@ local function past_waypoint(f, pos, waypoint)
 	return (pos.x - waypoint.x) * (waypoint.x - f.leg_start.x) + (pos.z - waypoint.z) * (waypoint.z - f.leg_start.z) > 0
 end
 
+-- Ends Mineclonia's navigation of a walk this module no longer follows.
+function follower.end_native(self)
+	if not self._villages_native_walk or self._villages_follow then return end
+	self._villages_native_walk = nil
+	self._navigation_session = nil
+	if self.cancel_navigation then self:cancel_navigation() end
+	if self.halt_in_tracks then self:halt_in_tracks() end
+end
+
+-- Sends Mineclonia's navigation to the end of the next leg of the planner's
+-- route; false when the route has no more.
+function follower.next_leg(self, f)
+	if f.leg >= #f.path then return false end
+	f.leg = math.min(f.leg + NATIVE_LEG, #f.path)
+	self:session_navigate(f.path[f.leg], f.bonus, 0)
+	return true
+end
+
+local function near(pos, cell, reach)
+	local dx, dz = cell.x - pos.x, cell.z - pos.z
+	return math.sqrt(dx * dx + dz * dz) < reach and math.abs(route_feet_y(pos) - cell.y) < 1
+end
+
+-- A walk Mineclonia's navigation does (follower.begin).
+local function follow_native(self, f, dtime)
+	local pos = self.object:get_pos()
+	if not pos then return end
+	if not f.final or #f.path == 0 then return give_up(self, "route ended before the final cell") end
+	local state = self:poll_navigation_state(pos, dtime)
+	if state == "wait" then return end
+	if near(pos, f.final, NATIVE_REACH) then return arrive(self) end
+	if state ~= "failed" and near(pos, f.path[f.leg], NATIVE_LEG_REACH) and follower.next_leg(self, f) then return end
+	return give_up(self, state == "failed" and "Mineclonia's navigation found no way"
+		or "Mineclonia's navigation stopped short")
+end
+
 local function follow(self, dtime)
 	local f = self._villages_follow
+	if f and f.native then return follow_native(self, f, dtime) end
 	local pos = self.object:get_pos()
 	if not pos or not self._target then return end
 	-- A mob with no player within mcl_mob_active_range (48) is suspended by
