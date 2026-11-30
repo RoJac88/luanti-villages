@@ -9,13 +9,18 @@
 -- through a gap at its end, to TRIP_TARGET, and must get there within TRIP_SECONDS; told
 -- it arrived anywhere else, it fails. Past the gap the ground rises a full block from a
 -- grass path (15/16 high), a 1 1/16 step only a jump clears: Mineclonia's jump, not
--- VoxeLibre's (init.lua keeps Mineclonia's jump_height).
+-- VoxeLibre's (init.lua keeps Mineclonia's jump_height). And each must have the mod's view
+-- of its claims (mineclonia_claims.lua): an `_id`, `_bed` and `_jobsite` matching
+-- Mineclonia's `_home` and `_job_site`, and the claim mark on both nodes; and villager 2,
+-- saved and made again at RELOAD_AT as an unloaded block would, keeps its `_id`,
+-- profession, trades and home.
 local core = minetest
 
 local RUN = tonumber(core.settings:get("lv_mineclonia_seconds")) or 150
 local WALK = 24
 local G = 9
 local TRIP_AT, TRIP_SECONDS = 40, 60
+local RELOAD_AT = 120
 local WALL_X = -9
 local TRIP_TARGET = vector.new(-11, G + 1, -8)
 
@@ -67,6 +72,7 @@ end)
 
 local villagers, walked, last = {}, {}, {}
 local trip = {}
+local reload = {}
 local clock, phase, next_report = 0, "load", 0
 local function build()
 	for x = -12, 12 do
@@ -115,7 +121,7 @@ local function report(clock)
 		local e = object:get_luaentity()
 		if e then
 			local route, failure = e._villages_goto_route, e._villages_last_walk_failure
-			log("%4.0f v%d %s %s %s home %s job %s activity %s%s%s", clock, i, where(object:get_pos()),
+			log("%4.0f v%d %s %s %s %s home %s job %s activity %s%s%s", clock, i, tostring(e._id and e._id:sub(1, 8)), where(object:get_pos()),
 				tostring(e._profession), tostring(e._schedule_name), where(e._home), where(e._job_site),
 				tostring(e._active_activity), route and " route " .. tostring(route.status) or "",
 				failure and " last walk failure: " .. tostring(failure.reason) or "")
@@ -125,12 +131,52 @@ local function report(clock)
 	end
 end
 
+local function same(a, b) return a and b and a.x == b.x and a.y == b.y and a.z == b.z end
+
+-- What is wrong with a villager's claims as the mod reads them, or nil.
+local function claims_problem(e)
+	if not e._id then return "no _id" end
+	if not same(e._bed, e._home) then return "_bed " .. where(e._bed) .. " is not _home " .. where(e._home) end
+	if not same(e._jobsite, e._job_site) then return "_jobsite " .. where(e._jobsite) .. " is not _job_site " .. where(e._job_site) end
+	for _, pos in ipairs({e._bed, e._jobsite}) do
+		if core.get_meta(pos):get_string("villager") ~= e._id then return "no claim mark at " .. where(pos) end
+	end
+end
+
+-- Villager 2 saved and made again, as an unloaded block would.
+local function reload_step()
+	if reload.done or clock < RELOAD_AT then return end
+	reload.done = true
+	local object = villagers[2]
+	local e = object and object:get_luaentity()
+	if not e then reload.failed = "v2 not loaded" return end
+	local before = {id = e._id, profession = e._profession, home = e._home, trades = type(e._trades) == "table" and #e._trades or -1}
+	local pos, data = object:get_pos(), e:get_staticdata()
+	-- An unload deactivates without removal, which keeps Mineclonia's claims; remove() is a
+	-- removal, after which it lets them go (villager:on_deactivate).
+	e.relinquish_pois = function() end
+	object:remove()
+	local again = core.add_entity(pos, "mobs_mc:villager", data)
+	local a = again and again:get_luaentity()
+	if not a then reload.failed = "not made again" return end
+	villagers[2], last[2] = again, again:get_pos()
+	local trades = type(a._trades) == "table" and #a._trades or -1
+	local problems = {}
+	if a._id ~= before.id then problems[#problems + 1] = "_id " .. tostring(before.id) .. " became " .. tostring(a._id) end
+	if a._profession ~= before.profession then problems[#problems + 1] = "profession " .. tostring(a._profession) end
+	if not same(a._home, before.home) then problems[#problems + 1] = "home " .. where(a._home) end
+	if trades ~= before.trades then problems[#problems + 1] = "trades " .. before.trades .. " became " .. trades end
+	reload.failed = #problems > 0 and table.concat(problems, ", ") or nil
+	log("%4.0f reload: v2 %s %s", clock, tostring(a._id), reload.failed or "kept its _id, profession, trades and home")
+end
+
 local function verdict()
 	local failures, distances = {}, {}
 	for i in ipairs(villagers) do distances[i] = string.format("%.0f", walked[i]) end
 	log("walked %s", table.concat(distances, " "))
 	log("Mineclonia's gopath calls %d, kept from its pathfinder %d", native_calls, diverted)
 	if not trip.arrived then failures[#failures + 1] = "trip: " .. (trip.failed or "never arrived") end
+	if not reload.done or reload.failed then failures[#failures + 1] = "reload: " .. (reload.failed or "not run") end
 	if diverted > 0 then failures[#failures + 1] = diverted .. " gopath calls diverted" end
 	for i, object in ipairs(villagers) do
 		local e = object:get_luaentity()
@@ -140,6 +186,8 @@ local function verdict()
 			if not e._home then failures[#failures + 1] = "v" .. i .. " no bed" end
 			if not e._job_site then failures[#failures + 1] = "v" .. i .. " no job block" end
 			if walked[i] < WALK then failures[#failures + 1] = string.format("v%d walked %.0f", i, walked[i]) end
+			local problem = e._home and e._job_site and claims_problem(e)
+			if problem then failures[#failures + 1] = "v" .. i .. " " .. problem end
 		end
 	end
 	log(#failures == 0 and "PASS" or "FAIL " .. table.concat(failures, "; "))
@@ -195,6 +243,7 @@ core.register_globalstep(function(dtime)
 		end
 	end
 	trip_step()
+	reload_step()
 	-- A walk given up is planned again by navigation.lua; one dropped altogether is asked again.
 	local e = villagers[1] and villagers[1]:get_luaentity()
 	if trip.walking and not trip.arrived and e and not e._villages_goto_route then trip.walking = nil end

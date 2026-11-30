@@ -17,6 +17,7 @@ local builder_climb = dofile(core.get_modpath("living_villages") .. "/builder_cl
 local panic = dofile(core.get_modpath("living_villages") .. "/panic.lua")
 local game = dofile(core.get_modpath("living_villages") .. "/game.lua")
 local follower = dofile(core.get_modpath("living_villages") .. "/follower.lua")
+local mineclonia_claims = dofile(core.get_modpath("living_villages") .. "/mineclonia_claims.lua")
 -- core.register_entity requires the loading mod's own name-prefix context
 -- (register.lua's check_modname_prefix reads core.get_current_modname()),
 -- which is only valid during a mod's own normal load -- not from inside the
@@ -381,7 +382,8 @@ core.register_on_mods_loaded(function()
 
 	-- Wraps vanilla's do_custom alone, before anything below captures it, so
 	-- only vanilla ever sees the stand-in trade list it gives a nitwit.
-	dofile(core.get_modpath("living_villages") .. "/nitwit.lua")(def)
+	-- Mineclonia keeps its nitwits itself.
+	if not game.mineclonia then dofile(core.get_modpath("living_villages") .. "/nitwit.lua")(def) end
 	mark("nitwit")
 
 	local original_box = table.copy(def.initial_properties.collisionbox)
@@ -603,6 +605,8 @@ core.register_on_mods_loaded(function()
 	def.on_activate = function(self, staticdata, dtime)
 		local result = original_activate(self, staticdata, dtime)
 		if not self.object:get_pos() then return result end
+		-- An _id and VoxeLibre-shaped claims before anything reads them.
+		if game.mineclonia then mineclonia_claims.activate(self) end
 		if resolve_duplicate(self) then return result end
 		self._villages_sleeping = nil
 		self.animation = self.child and table.copy(def._child_animations)
@@ -735,7 +739,8 @@ core.register_on_mods_loaded(function()
 	navigation_api.on_claim_released(function(self, kind)
 		if kind == "bed" then possessions.release_stash(self) end
 	end)
-	dofile(core.get_modpath("living_villages") .. "/bed_swap.lua").install(def)
+	-- Mineclonia owns the claims (mineclonia_claims.lua): no swapping beds behind its back.
+	if not game.mineclonia then dofile(core.get_modpath("living_villages") .. "/bed_swap.lua").install(def) end
 	mark("bed_swap")
 	local labour = dofile(core.get_modpath("living_villages") .. "/labour.lua")
 	labour.install(def)
@@ -755,7 +760,10 @@ core.register_on_mods_loaded(function()
 	alchemist.install(def)
 	mark("alchemist")
 	-- Outside every job above, which it keeps from an unemployed villager with a block to go to.
-	dofile(core.get_modpath("living_villages") .. "/job_seek.lua").install(def, navigation_api, job_roles)
+	-- Mineclonia's own search (acquire_job_site) finds an unemployed villager its job.
+	if not game.mineclonia then
+		dofile(core.get_modpath("living_villages") .. "/job_seek.lua").install(def, navigation_api, job_roles)
+	end
 	mark("job_seek")
 	-- Outside job_seek, so that a Builder's house keeps its own villager.
 	local builder
@@ -894,6 +902,8 @@ core.register_on_mods_loaded(function()
 		-- off one while it lasts.
 		local inner = def.do_custom
 		def.do_custom = function(self, dtime, ...)
+			-- Mineclonia's claims as the mod reads them, before any module does.
+			mineclonia_claims.sync(self)
 			local result = inner(self, dtime, ...)
 			if self._villages_follow and self.state == "gowp" then
 				follower.follow(self, dtime)
@@ -903,6 +913,11 @@ core.register_on_mods_loaded(function()
 			-- Mineclonia's navigation still bound for its cell.
 			follower.end_native(self)
 			return result
+		end
+		-- The copies stay off the save (mineclonia_claims.lua).
+		local save = def.get_staticdata
+		def.get_staticdata = function(self)
+			return mineclonia_claims.without_copies(self, save)
 		end
 	end
 	profile.wrap_staticdata(def)
