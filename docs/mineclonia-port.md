@@ -1,7 +1,7 @@
 # Mineclonia port
 
-**Status: TO DO.** Not started. This records what a first look found (2026-11-30) and the
-direction agreed, so the work can pick up from here.
+**Status: in progress.** Started 2026-11-30. This records what a first look found, the
+direction agreed and the progress so far, so the work can pick up from here.
 
 The mod has only been played on VoxeLibre. Mineclonia is installed next to it
 (`~/.minetest/games/mineclonia`, game release 39595, min Luanti 5.10; tested on Luanti 5.17).
@@ -26,17 +26,23 @@ Mineclonia install needs `mcl_cozy` as a separate mod too. With VoxeLibre's `mcl
 a headless Mineclonia server loaded `living_villages` with no errors. The only warnings were
 `mcl_decor`'s fence aliases and `No craft recipe known for output 'mcl_core:emerald'`.
 
-That run had no villagers loaded, so none of our villager code ran. Running villagers in a real
-Mineclonia village is the next check.
+That run had no villagers loaded, so none of our villager code ran. `tools/lv_mineclonia/run.sh`
+now runs four villagers under the mod in a small hand-built village (see below).
 
 ### Item names
 
 About 49 of the 537 item names the mod uses don't appear in Mineclonia's source. Most are tree
 and wood nodes (`mcl_core:birchtree`, `mcl_core:sprucesapling`, `mcl_mangrove:mangrove_door`,
 cherry and bamboo doors, fences and stripped bark), which Mineclonia moved into `mcl_trees` and
-may still provide as aliases. A few exist only in VoxeLibre, such as `mcl_mobitems:aery_charge`
-and `mcl_mobitems:earthen_ash`. Each one needs checking on the real engine
-(`core.registered_items` after aliases), not by text search.
+may still provide as aliases.
+
+Checked on the real engine (`core.registered_items` after `core.registered_aliases`,
+`tools/lv_mineclonia`): 30 of the 537 are missing, and 26 of those are only prefixes the code
+builds names from (`mcl_beds:bed_`, `mcl_stairs:slab_`) or map metadata keys (`mcl_maps:cx`). The
+tree and wood names all resolve through Mineclonia's aliases. Four real items are missing:
+`mcl_mobitems:aery_charge`, `mcl_mobitems:earthen_ash`, `mcl_mobitems:leather_piece` and
+`mcl_bamboo:pressure_plate_bamboo_wood_off`. The names the code builds from prefixes are not
+checked yet.
 
 ### The villager
 
@@ -58,6 +64,30 @@ economy, trades, tavern dinners, the builder, the keeper, the added professions 
 should plug into its schedule and activity system rather than replace `do_custom`. Mineclonia
 also has `mobs_mc.register_villager_profession(title, def)` for the professions we add (builder,
 woodcutter, alchemist, keeper).
+
+### Villagers under the mod (first run, 2026-11-30)
+
+With the mod loaded, Mineclonia's villagers claim beds and job blocks, take professions,
+gossip, pace the village and work at their job blocks, as vanilla's do. No errors in 150 s of
+day. The mod logs that VoxeLibre's `get_activity` is gone and keeps the vanilla schedule.
+
+One conflict found and fixed: Mineclonia's AI calls `gopath(target, speed_bonus, animation,
+tolerance, penalties)` for some walks (about 30 in 150 s for four villagers; most of its
+walking calls `gopath_internal` directly). Our `gopath` re-planned every one of them through
+our planner, whose routes only VoxeLibre's `check_gowp` walks, so none of them reached
+Mineclonia's pathfinder. `game.lua` now tells its calls from ours (ours always pass a callback
+or `prioritised = true`), and on Mineclonia `init.lua` sends them straight to its pathfinder.
+
+Not yet seen: night (sleep), our own trips (farmer, tavern, keeper and the rest call
+`gopath` with a callback, which still starts a planner route nothing walks on Mineclonia), a
+generated village, and saving and reloading. The keeper's and the Builder's `gopath` wrappers
+refuse walks to a job block, so vanilla never hands them a profession; Mineclonia's calls now
+pass them by, and its job search mostly calls its pathfinder directly anyway. When those roles
+come to Mineclonia, they need another way to keep its job search off them.
+
+Mineclonia keeps bed and job claims (POIs) in mod storage, outside the map. A test world
+reused with only `map.sqlite` deleted keeps the old claims, and its villagers find every bed
+and job block taken.
 
 ### Village generation
 
@@ -93,12 +123,28 @@ it needs its own Mineclonia path.
 
 1. **Compat layer.** One module that detects the game and covers item names and mob movement
    (`gopath`, jump, turn). The tests and the probe and town tools take the game as a parameter.
+   Started: `game.lua` detects the game and keeps Mineclonia's own `gopath` calls on its
+   pathfinder. Next: our own trips on Mineclonia (walk the planner's route from `do_custom`,
+   or hand it to Mineclonia's pathfinder and check arrival ourselves).
 2. **Villager behaviour on Mineclonia's schedules.** Our systems become activities or hooks in its
    schedule; keep its sleep, gossip, panic, bell and golems. Check with villagers in a real
    Mineclonia village.
 3. **Village buildings,** per the option chosen above.
 4. **Align VoxeLibre.** Where Mineclonia's behaviour differs and is reasonable, change the
    VoxeLibre side to match.
+
+## Headless check
+
+```sh
+LUANTI=/usr/bin/luanti LUANTI_USER=~/.minetest tools/lv_mineclonia/run.sh [--seconds 150] [--mod-dir PATH]
+```
+
+Builds a flat Mineclonia world in scratch with a stone platform, 4 beds, 4 job blocks and a
+bell, adds 4 villagers and logs each one's place, profession, schedule, bed, job block and
+Mineclonia activity every 15 s. It passes when each claims a bed and a job block and walks at
+least 24 nodes, and none of Mineclonia's `gopath` calls is kept from its pathfinder. It also
+lists the item names Mineclonia lacks. It needs `mcl_cozy`; by default it borrows VoxeLibre's
+(`LV_MCL_COZY` to change).
 
 ## Quick load check
 

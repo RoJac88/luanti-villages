@@ -15,6 +15,7 @@ local food = dofile(core.get_modpath("living_villages") .. "/food.lua")
 local parish_report = dofile(core.get_modpath("living_villages") .. "/parish_report.lua")
 local builder_climb = dofile(core.get_modpath("living_villages") .. "/builder_climb.lua")
 local panic = dofile(core.get_modpath("living_villages") .. "/panic.lua")
+local game = dofile(core.get_modpath("living_villages") .. "/game.lua")
 -- core.register_entity requires the loading mod's own name-prefix context
 -- (register.lua's check_modname_prefix reads core.get_current_modname()),
 -- which is only valid during a mod's own normal load -- not from inside the
@@ -416,6 +417,8 @@ core.register_on_mods_loaded(function()
 	-- fell asleep, fighting our forced yaw and spinning the villager. Route
 	-- through the mob's own set_yaw instead, like set_animation above.
 	local mob_set_yaw = def.set_yaw or mcl_mobs.mob_class.set_yaw
+	-- Mineclonia's pathfinder, before navigation.lua wraps it (see the end of this function).
+	local native_gopath = def.gopath or mcl_mobs.mob_class.gopath
 
 	def.initial_properties.mesh = MODEL
 	def.animation = table.copy(animation)
@@ -868,6 +871,18 @@ core.register_on_mods_loaded(function()
 	-- Outermost of all, so the economic clock runs whatever an inner do_custom returns.
 	dofile(core.get_modpath("living_villages") .. "/economy_clock.lua").install(def)
 	mark("economy_clock")
+	-- Mineclonia's AI walks through its own gopath and never runs check_gowp, so a call it
+	-- makes into the planner above starts a route no one walks (game.lua). Outermost, so
+	-- the keeper's and the Builder's wrappers never see one either.
+	if game.mineclonia then
+		local ours = def.gopath
+		def.gopath = function(self, target, arg2, arg3, ...)
+			if game.native_gopath(arg2, arg3) then
+				return native_gopath(self, target, arg2, arg3, ...)
+			end
+			return ours(self, target, arg2, arg3, ...)
+		end
+	end
 	profile.wrap_staticdata(def)
 end)
 
