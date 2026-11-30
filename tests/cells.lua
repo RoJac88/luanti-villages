@@ -316,4 +316,34 @@ assert(at.y == 1, "mid-jump: y " .. at.y)
 at = cells.standing_cell({x = 20, y = 4.2, z = 20})
 assert(at.y == 5, "in the air: y " .. at.y)
 
+-- On Mineclonia an iron door's name swaps 1 and 2 on every toggle and a mirrored
+-- one starts at 2, so only its meta says whether it is open (cells.door_state).
+do
+	local meta = {}
+	minetest.get_meta = function(pos)
+		local m = meta[key(pos.x, pos.y, pos.z)] or {}
+		return {get_int = function(_, k) return m[k] or 0 end}
+	end
+	mobs_mc = {villager_base = {}}
+	local mcl_cells = dofile("cells.lua")
+	mobs_mc = nil
+	defs["mcl_doors:iron_door_b_1"] = {walkable = true}
+	world = {}; put(0, 0, 0, "mcl_core:stone")
+	local door = {x = 0, y = 1, z = 0}
+	put(0, 1, 0, "mcl_doors:iron_door_b_2")
+	meta[key(0, 1, 0)] = {is_open = 0, is_mirrored = 1}
+	assert(not mcl_cells.can_stand(door), "a mirrored iron door is shut at _b_2")
+	assert(cells.can_stand(door), "VoxeLibre reads _b_2 as open")
+	meta[key(0, 1, 0)] = {is_open = 1}
+	assert(mcl_cells.can_stand(door), "open by its meta")
+	put(0, 1, 0, "mcl_doors:iron_door_b_1")
+	meta[key(0, 1, 0)] = {is_open = 1, is_mirrored = 1}
+	assert(mcl_cells.can_stand(door), "a mirrored iron door is open at _b_1")
+	meta[key(0, 1, 0)] = nil
+	assert(not mcl_cells.can_stand(door), "a door without meta (a schematic's) is shut")
+	assert(mcl_cells.door_state(door).open == false and cells.door_state(door) == nil)
+	put(0, 1, 0, "mcl_doors:wooden_door_b_1")
+	assert(mcl_cells.can_stand(door), "a wooden door stays passable")
+end
+
 print("cells.lua: ok")

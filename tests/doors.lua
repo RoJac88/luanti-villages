@@ -59,4 +59,36 @@ assert(doors.crossing({name = "mcl_core:stone"}, def, north, south) == nil)
 local toward = doors.sides_toward({x = 5, y = 0, z = 5}, {x = 4, y = 0, z = 6})
 assert(#toward == 2 and toward[1] == "w" and toward[2] == "s")
 
+-- Mineclonia names a door _b_/_t_ 1 or 2 and swaps the two on every toggle; a
+-- door hung the other way (mirrored) starts at 2. Its meta says whether it is
+-- open and mirrored. Given that state, every crossing is judged as for the
+-- VoxeLibre variant in the same state: 1 closed, 2 open, 3 and 4 mirrored.
+local all_sides = {{"n"}, {"s"}, {"e"}, {"w"}}
+local states = {
+	{open = false, mirrored = false, voxelibre = 1, mineclonia = 1},
+	{open = true, mirrored = false, voxelibre = 2, mineclonia = 2},
+	{open = false, mirrored = true, voxelibre = 3, mineclonia = 2},
+	{open = true, mirrored = true, voxelibre = 4, mineclonia = 1},
+}
+local differs_without_state = false
+for _, state in ipairs(states) do
+	local open, mirrored = doors.variant("mcl_doors:door_oak_t_" .. state.mineclonia, state)
+	assert(open == state.open and mirrored == state.mirrored)
+	for param2 = 0, 3 do
+		local voxelibre = {name = "mcl_doors:wooden_door_b_" .. state.voxelibre, param2 = param2}
+		local mineclonia = {name = "mcl_doors:door_oak_b_" .. state.mineclonia, param2 = param2}
+		for _, entry in ipairs(all_sides) do
+			for _, exit in ipairs(all_sides) do
+				local want = doors.crossing(voxelibre, def, entry, exit)
+				assert(doors.crossing(mineclonia, def, entry, exit, state) == want)
+				if doors.crossing(mineclonia, def, entry, exit) ~= want then differs_without_state = true end
+			end
+		end
+	end
+end
+-- Read by its name alone, a mirrored Mineclonia door is judged wrongly somewhere.
+assert(differs_without_state)
+-- The state never makes a door of what is not one.
+assert(doors.variant("mcl_core:stone", {open = true}) == nil)
+
 print("doors.lua: ok")

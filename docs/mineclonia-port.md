@@ -132,8 +132,13 @@ look like a VoxeLibre one, with Mineclonia owning every claim:
 Still to look at: `births.lua` (Mineclonia breeds villagers itself), `child_jobs.lua`, and the
 roles that claim their own blocks (keeper, Builder, cleric's pulpit, alchemist, woodcutter).
 
-Our planner knows VoxeLibre's door names (`mcl_doors:wooden_door_*`); Mineclonia's are
-`mcl_doors:door_<wood>_b_1` and the like, so the planner may treat them as walls. Not checked yet. The keeper's and the Builder's `gopath` wrappers
+Doors: the planner goes by the `door` and `door_iron` groups, which Mineclonia's doors
+(`mcl_doors:door_<wood>_b_1` and the like) have too, and their leaf box and the way a toggle
+turns it are VoxeLibre's. Only the open state differed: VoxeLibre names it (`_1` closed, `_2`
+open, `_3`/`_4` mirrored), Mineclonia names only `_1`/`_2`, swaps them on every toggle, and
+keeps `is_open`/`is_mirrored` in the door's meta. On Mineclonia `cells.door_state` reads the
+meta and `doors.variant` takes it, so an iron door counts as open only when it is (a mirrored
+one shut at `_2` read as open). For wooden doors it changed nothing the planner decides. The keeper's and the Builder's `gopath` wrappers
 refuse walks to a job block, so vanilla never hands them a profession; Mineclonia's calls now
 pass them by, and its job search mostly calls its pathfinder directly anyway. When those roles
 come to Mineclonia, they need another way to keep its job search off them.

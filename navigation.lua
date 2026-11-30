@@ -109,7 +109,7 @@ local function door_crossing(pos, entry, exit)
 	local node = door_at(pos) and core.get_node_or_nil(pos)
 	if not node then return nil end
 	local verdict = doors.crossing(node, core.registered_nodes[node.name],
-		doors.sides_toward(pos, entry), doors.sides_toward(pos, exit))
+		doors.sides_toward(pos, entry), doors.sides_toward(pos, exit), cells.door_state(pos))
 	if verdict == "toggle" and iron_door_at(pos) then return false end
 	return verdict
 end
@@ -382,9 +382,10 @@ end
 -- stands in a door's cell (beside its leaf), or nil.
 local function own_door_leaf(origin)
 	for y = origin.y - 1, origin.y + 1 do
-		local node = core.get_node_or_nil({x = origin.x, y = y, z = origin.z})
+		local at = {x = origin.x, y = y, z = origin.z}
+		local node = core.get_node_or_nil(at)
 		if node and core.get_item_group(node.name, "door") > 0 then
-			return (doors.leaf_sides(node, core.registered_nodes[node.name]))
+			return (doors.leaf_sides(node, core.registered_nodes[node.name], cells.door_state(at)))
 		end
 	end
 end
