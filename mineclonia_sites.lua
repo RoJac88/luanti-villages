@@ -79,7 +79,10 @@ local function key(x, y, z) return x .. "," .. y .. "," .. z end
 -- The area round the bell, from `get(x, y, z)` (a node name) over minp..maxp:
 -- columns[hkey] = {surface = y or nil, class, houses = {id = true}}, houses[id] = {beds,
 -- claimed, nodes, cells, minp, maxp, whole}. `opts.claimed(x, y, z)` says whether a job block there
--- is claimed; `opts.height` is how far above the ground a footprint reaches.
+-- is claimed; `opts.height` is how far above the ground a footprint reaches; `opts.worn(x, y,
+-- z)` says whether a grass path there is one villagers wore (paths.lua: our own, which grows
+-- back), which counts as the ground it was, not a street. A lived-in village's middle is
+-- mostly worn (thinkpad world: 3189 of 7900 columns), and no tavern found a site in it.
 function M.survey(get, group, minp, maxp, opts)
 	opts = opts or {}
 	local config = opts.config or M.config
@@ -135,7 +138,7 @@ function M.survey(get, group, minp, maxp, opts)
 			area.columns[hkey(x, z)] = column
 			for y = maxp.y, minp.y, -1 do
 				local name = get(x, y, z)
-				if M.is_ground(name, group) then
+				if M.is_ground(name, group) or (STREETS[name] and opts.worn and opts.worn(x, y, z)) then
 					column.surface = y
 					break
 				end

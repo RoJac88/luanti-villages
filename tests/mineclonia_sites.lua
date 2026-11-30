@@ -213,4 +213,16 @@ do
 	assert(crowded and #crowded.houses == 0, "no beds to spare: no house goes")
 end
 
+-- A worn path (paths.lua: villagers walked the grass bare) is the ground it was, not a street.
+do
+	local world = new_world()
+	world.street(10, -5, 30, 5)
+	local worn = function(x, y, z) return y == 0 and x >= 10 and x <= 30 and z >= -5 and z <= 5 and x ~= 20 end
+	local area = sites.survey(world.get, group, {x = -50, y = -8, z = -50}, {x = 50, y = 16, z = 50}, {height = 10, worn = worn})
+	assert(area.columns["15,0"].class == sites.FREE and area.columns["15,0"].surface == 0)
+	assert(area.columns["20,0"].class == sites.STREET, "a generated street stays one")
+	local site = sites.score(area, bell, {x = 10, z = -5}, {x = 19, z = 4}, {})
+	assert(site, "built over")
+end
+
 print("mineclonia_sites.lua: ok")

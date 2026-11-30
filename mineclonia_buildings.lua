@@ -168,7 +168,7 @@ end
 
 local function within(lo, hi, x, z) return x >= lo.x and x <= hi.x and z >= lo.z and z <= hi.z end
 
-local function place_all(index, entry, minp, maxp)
+local function place_all(index, entry, minp, maxp, opts)
 	local bell = vector.new(entry.bell)
 	local config = sites.config
 	local people, here = villagers_near(bell, config.reach + config.house_span + 16)
@@ -182,7 +182,8 @@ local function place_all(index, entry, minp, maxp)
 	local area = sites.survey(get, group,
 		{x = bell.x - reach, y = bell.y - 16, z = bell.z - reach},
 		{x = bell.x + reach, y = bell.y + 24, z = bell.z + reach},
-		{height = height, claimed = function(x, y, z) return claimed[x .. "," .. y .. "," .. z] end})
+		{height = height, claimed = function(x, y, z) return claimed[x .. "," .. y .. "," .. z] end,
+			worn = opts and opts.worn})
 	local taken, beds_removed, placed, cleared = {}, 0, {}, {}
 	for _, want in ipairs(M.ORDER) do
 		local building = layout.BUILDINGS[want.name]
@@ -267,8 +268,10 @@ local function place_all(index, entry, minp, maxp)
 	busy[key(bell)] = nil
 end
 
--- Places the buildings of the village whose record is `entry` (pending), once.
-function M.start(index, entry)
+-- Places the buildings of the village whose record is `entry` (pending), once. `opts.worn(x,
+-- y, z)` says whether a grass path there is one villagers wore (paths.lua), which is built on
+-- like the grass it was.
+function M.start(index, entry, opts)
 	if not index or not entry or not entry.bell then return false end
 	local bell = vector.new(entry.bell)
 	local k = key(bell)
@@ -281,7 +284,7 @@ function M.start(index, entry)
 	log("placing our buildings round the bell at %s", core.pos_to_string(bell))
 	core.emerge_area(minp, maxp, function(_, _, remaining)
 		if remaining > 0 then return end
-		local ok, err = pcall(place_all, index, entry, minp, maxp)
+		local ok, err = pcall(place_all, index, entry, minp, maxp, opts)
 		if not ok then
 			busy[k] = nil
 			core.log("error", "[living_villages] placing our buildings round the bell at "

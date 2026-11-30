@@ -103,6 +103,12 @@ function M.sweep(now, get, set)
 	end
 end
 
+-- Whether the path at a hash is one villagers wore (ours, and grows back), not one a village
+-- generated or a player laid (mineclonia_sites.lua builds over worn ones).
+function M.is_worn(hash)
+	return is_path[hash] == true
+end
+
 -- A player digging or placing at a tracked block ends our claim on it.
 function M.changed(hash)
 	if stamp[hash] then forget(hash) end
