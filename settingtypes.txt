@@ -146,6 +146,17 @@ living_villages_conversation (Villagers converse) bool true
 # what villagers already remember is kept.
 living_villages_gossip (Villagers gossip about players) bool true
 
+# Villagers summon iron golems as in Java Minecraft instead of VoxeLibre's rule: only villagers
+# that slept within the last day and saw no golem in the last 30 s count. Three of them when one
+# is hurt or sees a zombie or illager, or a player it thinks badly enough of for golems to attack,
+# or five when a conversation ends (and fewer than two golems within 48). Turned off, VoxeLibre's
+# rule applies: any monster near three villagers.
+living_villages_golem_summon (Villagers summon golems as in Java) bool true
+
+# Villagers run from zombies and illagers in sight, from whatever hurt them, and from a player
+# they think badly enough of for golems to attack. Seated, sleeping and trading villagers stay put.
+living_villages_flee (Villagers flee from danger) bool true
+
 # The largest field a farmer tills around its composter, in plots. It only extends a field onto
 # dirt or grass beside it that water will keep wet, and never onto a path. A field already bigger
 # than this is still farmed. 0 stops farmers tilling at all.

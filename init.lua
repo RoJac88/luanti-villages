@@ -14,6 +14,7 @@ local parish_deaths = dofile(core.get_modpath("living_villages") .. "/parish_dea
 local food = dofile(core.get_modpath("living_villages") .. "/food.lua")
 local parish_report = dofile(core.get_modpath("living_villages") .. "/parish_report.lua")
 local builder_climb = dofile(core.get_modpath("living_villages") .. "/builder_climb.lua")
+local panic = dofile(core.get_modpath("living_villages") .. "/panic.lua")
 -- core.register_entity requires the loading mod's own name-prefix context
 -- (register.lua's check_modname_prefix reads core.get_current_modname()),
 -- which is only valid during a mod's own normal load -- not from inside the
@@ -653,6 +654,8 @@ core.register_on_mods_loaded(function()
 				-- physics/motion steps in on_step run before do_custom either
 				-- way and can still nudge the villager.
 				tick_visual(self)
+				-- A night's sleep, which golem summoning asks for (panic.lua).
+				panic.slept(self)
 				local pos, yaw = sleep_position(bed, node)
 				self.object:set_pos(pos)
 				self.object:set_velocity(vector.zero())
@@ -833,11 +836,19 @@ core.register_on_mods_loaded(function()
 		trade_trips.hire(members)
 		return made
 	end}
-	dofile(core.get_modpath("living_villages") .. "/conversation.lua").install(def, gossip, market_news, trade)
+	-- A finished conversation is Java's gossip, which can summon a golem (panic.lua).
+	local talk_gossip = {exchange = function(members)
+		gossip.exchange(members)
+		panic.gossiped(members)
+	end}
+	dofile(core.get_modpath("living_villages") .. "/conversation.lua").install(def, talk_gossip, market_news, trade)
 	mark("conversation")
 	-- Outermost, so it sees "walk" after everything else has had its say.
 	dofile(core.get_modpath("living_villages") .. "/wander.lua")(def)
 	mark("wander")
+	-- Outermost of all: a fleeing villager skips every other module (panic.lua).
+	panic.install(def, gossip)
+	mark("panic")
 	dofile(core.get_modpath("living_villages") .. "/diagnostic.lua")(def, flock, navigation_api, farmer, gossip, builder)
 	mark("diagnostic")
 	dofile(core.get_modpath("living_villages") .. "/paths.lua").install(def, path_storage)
