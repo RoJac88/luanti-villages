@@ -233,13 +233,33 @@ is placed once, and the area round the bell is generated (`core.emerge_area`) be
 A record that says "placed" is never planned again, so a player's changes stand. Villages the
 mod's VoxeLibre code recorded never meet this path: it runs only on Mineclonia.
 
-**Where.** `site_planner.plan` already approves level, dry sites near a centre, kept apart
-from each other and from structures. On Mineclonia it runs with a stand-in for the four
-`settlements` calls it uses (`schematic_table`, `find_surface`, `check_distance`,
-`surface_mat`), centred on the bell and reserving the tavern first, then the butcher and the
-church. Its structure scan (`env.scan`) reports Mineclonia's own buildings, fields and paths as
-structures, so a site never overlaps the village; a site that cannot be found within the
-planner's rings is given up and logged, and the village goes without that building.
+**Where.** The tavern and the church belong in the middle of the village, but placed after
+Mineclonia's village they would find free ground only at its edge: round the bell its houses,
+streets and fields have taken it. So they may replace part of the village near the bell
+(decided 2026-11-30). Candidate sites are tried outward from the bell, level within the
+planner's tolerance once cleared, and each is scored by its distance from the bell plus what it
+replaces:
+
+- free ground: nothing added;
+- a field, a garden or decoration (crops and farmland, flowers, lamp posts, fences, hay):
+  a little;
+- a Mineclonia house: a lot, and only if the village can spare its beds (beds left, not
+  counting the house's, at least its villagers plus two for births; the thinkpad village has
+  29 beds for 15). A house the footprint touches goes whole: its extent is the connected
+  non-natural nodes from where the footprint meets it, and what lies outside the footprint is
+  cleared down to the ground round it.
+
+Never replaced: the bell, a job block a villager has claimed, and street cells (grass path),
+so every house stays reachable. The site with the lowest score wins; the tavern is placed
+first, then the church, kept apart as the planner keeps any two buildings. The butcher can be
+anywhere, so it takes the nearest free site and replaces nothing. A villager whose bed went
+with a house has its claim released (`mineclonia_claims.release`), and Mineclonia's job and
+bed search finds it another. What was replaced is logged and listed in the village's record.
+
+Finding sites reuses `site_planner.plan`'s footprint checks (level, dry, apart) with a stand-in
+for the four `settlements` calls it uses (`schematic_table`, `find_surface`,
+`check_distance`, `surface_mat`); the scoring above is new, a function of a scan of the
+area round the bell, so it is tested without the engine.
 
 **Placing.** `core.place_schematic` with the shipped file, then what VoxeLibre's
 `place_schematics` and our wrappers do after it: the ground under the footprint filled, the
@@ -259,8 +279,11 @@ work.
 **Steps,** a PR each:
 1. Bells and records: a village found by a villager's `_bell`, its record made and marked
    once. Headless: a bell and a villager on the platform make one record, a reload none.
-2. Planning and placing the tavern and the butcher with the `settlements` stand-in. Headless:
-   both stand on level ground off the platform's village, doors reachable.
+2. Planning and placing the tavern and the butcher: the site scoring as plain functions
+   (tests: free ground beats a field beats a house at the same distance; a house goes only
+   with beds to spare; never a claimed job block or a street), then placing. Headless: on a
+   platform with houses round a bell, the tavern lands next to the bell, the houses it
+   replaced are gone whole, their villagers rehoused, every door reachable.
 3. Staffing them: a keeper on duty, the butcher cooking, a dinner served. On the thinkpad
    world: diners at the tavern, hunger falling back.
 4. The church exported and placed; the pulpit and cleric staffed.
