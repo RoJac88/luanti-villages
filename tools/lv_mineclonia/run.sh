@@ -58,6 +58,7 @@ fixed_map_seed = 7
 only_peaceful_mobs = true
 server_announce = false
 time_speed = 72
+max_forceloaded_blocks = 64
 lv_mineclonia_seconds = $seconds
 CONF
 

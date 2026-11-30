@@ -78,9 +78,35 @@ our planner, whose routes only VoxeLibre's `check_gowp` walks, so none of them r
 Mineclonia's pathfinder. `game.lua` now tells its calls from ours (ours always pass a callback
 or `prioritised = true`), and on Mineclonia `init.lua` sends them straight to its pathfinder.
 
-Not yet seen: night (sleep), our own trips (farmer, tavern, keeper and the rest call
-`gopath` with a callback, which still starts a planner route nothing walks on Mineclonia), a
-generated village, and saving and reloading. The keeper's and the Builder's `gopath` wrappers
+Our own trips (farmer, tavern, keeper and the rest call `gopath` with a callback) are walked
+since PR 2 (below). Not yet seen: night (sleep), a generated village, and saving and
+reloading.
+
+### Our own trips (PR 2)
+
+Before: a trip of ours planned its route and wrote VoxeLibre-shaped waypoints into
+`self.waypoints`, which is Mineclonia's own field; its `navigation_step` walked them and the
+server crashed (`pathfinding.lua:3234`, `attempt to perform arithmetic on field 'x'`).
+
+Now (`follower.lua`): our planner still lays the route, and Mineclonia's navigation walks it,
+six planner waypoints a leg (`session_navigate`, then `poll_navigation_state` each step from
+`init.lua`'s outermost `do_custom`). Mineclonia's pathfinder works doors and jumps itself; given
+the whole trip at once it gave up on a 40-node way round a wall and stopped beside it. While a
+trip of ours runs, `do_custom` returns false, which skips Mineclonia's AI (`run_ai`), so its
+activities don't cancel the walk; the activity it was in is dropped and it picks a new one
+after. Mineclonia calls `callback_arrived` itself at the end of every partial path, so on
+Mineclonia our callback lives in `_villages_follow.callback` instead. A walk ended elsewhere
+(navigation's `stop`, a seat, the church) also ends Mineclonia's navigation
+(`follower.end_native`). Vanilla's door action doesn't exist on Mineclonia; ours does nothing
+there.
+
+Our trips mostly start from our own claims, which Mineclonia keeps elsewhere: it has `_home` and
+`_job_site` where VoxeLibre has `_bed` and `_jobsite` (and keeps them as POIs, not bed or block
+metadata). So on Mineclonia the bed walk, the farmer, and every job of ours keyed on `_jobsite`
+don't start yet. That mapping is the next step.
+
+Our planner knows VoxeLibre's door names (`mcl_doors:wooden_door_*`); Mineclonia's are
+`mcl_doors:door_<wood>_b_1` and the like, so the planner may treat them as walls. Not checked yet. The keeper's and the Builder's `gopath` wrappers
 refuse walks to a job block, so vanilla never hands them a profession; Mineclonia's calls now
 pass them by, and its job search mostly calls its pathfinder directly anyway. When those roles
 come to Mineclonia, they need another way to keep its job search off them.
@@ -124,8 +150,9 @@ it needs its own Mineclonia path.
 1. **Compat layer.** One module that detects the game and covers item names and mob movement
    (`gopath`, jump, turn). The tests and the probe and town tools take the game as a parameter.
    Started: `game.lua` detects the game and keeps Mineclonia's own `gopath` calls on its
-   pathfinder. Next: our own trips on Mineclonia (walk the planner's route from `do_custom`,
-   or hand it to Mineclonia's pathfinder and check arrival ourselves).
+   pathfinder (PR 1); our own trips walk on Mineclonia's navigation (PR 2). Next: our claims
+   on Mineclonia's (`_bed`/`_jobsite` against `_home`/`_job_site` and its POIs), then door
+   names in the planner.
 2. **Villager behaviour on Mineclonia's schedules.** Our systems become activities or hooks in its
    schedule; keep its sleep, gossip, panic, bell and golems. Check with villagers in a real
    Mineclonia village.
@@ -142,7 +169,9 @@ LUANTI=/usr/bin/luanti LUANTI_USER=~/.minetest tools/lv_mineclonia/run.sh [--sec
 Builds a flat Mineclonia world in scratch with a stone platform, 4 beds, 4 job blocks and a
 bell, adds 4 villagers and logs each one's place, profession, schedule, bed, job block and
 Mineclonia activity every 15 s. It passes when each claims a bed and a job block and walks at
-least 24 nodes, and none of Mineclonia's `gopath` calls is kept from its pathfinder. It also
+least 24 nodes, none of Mineclonia's `gopath` calls is kept from its pathfinder, and a trip of
+ours (villager 1 sent round a wall, through a gap at its far end, from 40 s) arrives at its
+target within 60 s. The platform is fenced so no villager wanders out of the loaded area. It also
 lists the item names Mineclonia lacks. It needs `mcl_cozy`; by default it borrows VoxeLibre's
 (`LV_MCL_COZY` to change).
 

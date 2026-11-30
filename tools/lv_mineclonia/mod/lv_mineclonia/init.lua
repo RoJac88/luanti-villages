@@ -1,15 +1,21 @@
 -- Villagers under the mod in Mineclonia (tools/lv_mineclonia/run.sh, docs/mineclonia-port.md).
 -- Lists the item names the mod uses that Mineclonia lacks after its aliases, builds a small
--- village on a stone platform (4 beds, 4 job blocks, a bell), adds 4 villagers and writes
+-- village on a fenced stone platform (4 beds, 4 job blocks, a bell), adds 4 villagers and writes
 -- what each is doing every 15 s to <world>/mineclonia.log. Then PASS, or FAIL and why:
 -- each must claim a bed and a job block, and walk at least WALK nodes in all, and every
 -- gopath call Mineclonia's own AI makes must reach Mineclonia's pathfinder, not this mod's
--- planner (game.native_gopath).
+-- planner (game.native_gopath). And a trip of this mod's own (gopath with a callback, as
+-- the farmer's or the tavern's) must arrive: from TRIP_AT, villager 1 is sent round a wall,
+-- through a gap at its end, to TRIP_TARGET, and must get there within TRIP_SECONDS; told
+-- it arrived anywhere else, it fails.
 local core = minetest
 
 local RUN = tonumber(core.settings:get("lv_mineclonia_seconds")) or 150
 local WALK = 24
 local G = 9
+local TRIP_AT, TRIP_SECONDS = 40, 60
+local WALL_X = -9
+local TRIP_TARGET = vector.new(-11, G, -8)
 
 local out = io.open(core.get_worldpath() .. "/mineclonia.log", "w")
 local function log(...)
@@ -58,11 +64,21 @@ core.register_on_mods_loaded(function()
 end)
 
 local villagers, walked, last = {}, {}, {}
+local trip = {}
+local clock, phase, next_report = 0, "load", 0
 local function build()
 	for x = -12, 12 do
 		for z = -12, 12 do
 			core.set_node(vector.new(x, G - 1, z), {name = "mcl_core:stone"})
 			for y = G, G + 4 do core.set_node(vector.new(x, y, z), {name = "air"}) end
+		end
+	end
+	-- A fence of stone round the edge, 3 high, keeps them on the platform and loaded.
+	for i = -13, 13 do
+		for y = G, G + 2 do
+			for _, p in ipairs({{i, -13}, {i, 13}, {-13, i}, {13, i}}) do
+				core.set_node(vector.new(p[1], y, p[2]), {name = "mcl_core:stone"})
+			end
 		end
 	end
 	for i = 0, 3 do
@@ -73,6 +89,10 @@ local function build()
 	local jobs = {"mcl_composters:composter", "mcl_lectern:lectern", "mcl_fletching_table:fletching_table", "mcl_smoker:smoker"}
 	for i, name in ipairs(jobs) do core.set_node(vector.new(6, G, -6 + (i - 1) * 4), {name = name}) end
 	core.set_node(vector.new(0, G, 10), {name = "mcl_bells:bell"})
+	-- The trip's wall: from one edge to a two-node gap at the other.
+	for z = -12, 9 do
+		for y = G, G + 2 do core.set_node(vector.new(WALL_X, y, z), {name = "mcl_core:stone"}) end
+	end
 	for i = 1, 4 do
 		villagers[i] = core.add_entity(vector.new(-2 + i, G + 0.5, 0), "mobs_mc:villager")
 		walked[i] = 0
@@ -85,9 +105,11 @@ local function report(clock)
 	for i, object in ipairs(villagers) do
 		local e = object:get_luaentity()
 		if e then
-			log("%4.0f v%d %s %s %s home %s job %s activity %s", clock, i, where(object:get_pos()),
+			local route, failure = e._villages_goto_route, e._villages_last_walk_failure
+			log("%4.0f v%d %s %s %s home %s job %s activity %s%s%s", clock, i, where(object:get_pos()),
 				tostring(e._profession), tostring(e._schedule_name), where(e._home), where(e._job_site),
-				tostring(e._active_activity))
+				tostring(e._active_activity), route and " route " .. tostring(route.status) or "",
+				failure and " last walk failure: " .. tostring(failure.reason) or "")
 		else
 			log("%4.0f v%d unloaded", clock, i)
 		end
@@ -99,6 +121,7 @@ local function verdict()
 	for i in ipairs(villagers) do distances[i] = string.format("%.0f", walked[i]) end
 	log("walked %s", table.concat(distances, " "))
 	log("Mineclonia's gopath calls %d, kept from its pathfinder %d", native_calls, diverted)
+	if not trip.arrived then failures[#failures + 1] = "trip: " .. (trip.failed or "never arrived") end
 	if diverted > 0 then failures[#failures + 1] = diverted .. " gopath calls diverted" end
 	for i, object in ipairs(villagers) do
 		local e = object:get_luaentity()
@@ -115,7 +138,34 @@ local function verdict()
 	core.request_shutdown()
 end
 
-local clock, phase, next_report = 0, "load", 0
+-- This mod's own trip for villager 1, asked again every 5 s until a walk starts.
+local function trip_step()
+	if clock < TRIP_AT or trip.arrived or trip.failed then return end
+	local e = villagers[1] and villagers[1]:get_luaentity()
+	if not e then return end
+	if trip.started and clock - trip.started > TRIP_SECONDS then
+		trip.failed = "did not arrive in " .. TRIP_SECONDS .. " s"
+		log("%4.0f trip: %s", clock, trip.failed)
+		return
+	end
+	if trip.walking or (trip.asked and clock - trip.asked < 5) then return end
+	trip.asked = clock
+	local started = e:gopath(TRIP_TARGET, function()
+		local pos = villagers[1]:get_pos()
+		if pos and vector.distance(vector.new(pos.x, TRIP_TARGET.y, pos.z), TRIP_TARGET) <= 1.5 then
+			trip.arrived = clock
+		else
+			trip.failed = "told it arrived at " .. where(pos)
+		end
+		log("%4.0f trip: arrived at %s", clock, where(pos))
+	end, true)
+	if started then
+		trip.walking = true
+		trip.started = trip.started or clock
+		log("%4.0f trip: started from %s", clock, where(villagers[1]:get_pos()))
+	end
+end
+
 core.register_globalstep(function(dtime)
 	clock = clock + dtime
 	if phase == "load" then
@@ -135,6 +185,10 @@ core.register_globalstep(function(dtime)
 			last[i] = pos
 		end
 	end
+	trip_step()
+	-- A walk given up is planned again by navigation.lua; one dropped altogether is asked again.
+	local e = villagers[1] and villagers[1]:get_luaentity()
+	if trip.walking and not trip.arrived and e and not e._villages_goto_route then trip.walking = nil end
 	if clock >= next_report then
 		report(clock)
 		next_report = clock + 15

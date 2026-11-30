@@ -940,7 +940,11 @@ local function install(def)
 	local original_custom = def.do_custom
 	local original_activate = def.on_activate
 	local original_staticdata = def.get_staticdata or mcl_mobs.mob_class.get_staticdata
-	local original_door_action = def.do_pathfind_action or mcl_mobs.mob_class.do_pathfind_action
+	local vanilla_door_action = def.do_pathfind_action or mcl_mobs.mob_class.do_pathfind_action
+	-- Mineclonia has none: its own navigation works the doors (follower.lua).
+	local function original_door_action(self, action)
+		if vanilla_door_action then return vanilla_door_action(self, action) end
+	end
 	follower.install(def)
 
 	-- mcl_mobs serializes every field of self, so saving a route writes its

@@ -16,6 +16,7 @@ local parish_report = dofile(core.get_modpath("living_villages") .. "/parish_rep
 local builder_climb = dofile(core.get_modpath("living_villages") .. "/builder_climb.lua")
 local panic = dofile(core.get_modpath("living_villages") .. "/panic.lua")
 local game = dofile(core.get_modpath("living_villages") .. "/game.lua")
+local follower = dofile(core.get_modpath("living_villages") .. "/follower.lua")
 -- core.register_entity requires the loading mod's own name-prefix context
 -- (register.lua's check_modname_prefix reads core.get_current_modname()),
 -- which is only valid during a mod's own normal load -- not from inside the
@@ -881,6 +882,21 @@ core.register_on_mods_loaded(function()
 				return native_gopath(self, target, arg2, arg3, ...)
 			end
 			return ours(self, target, arg2, arg3, ...)
+		end
+		-- No check_gowp either: walk this mod's routes from here (follower.lua), and
+		-- keep Mineclonia's AI, which runs after do_custom, from taking the villager
+		-- off one while it lasts.
+		local inner = def.do_custom
+		def.do_custom = function(self, dtime, ...)
+			local result = inner(self, dtime, ...)
+			if self._villages_follow and self.state == "gowp" then
+				follower.follow(self, dtime)
+				return false
+			end
+			-- A walk ended elsewhere (navigation's stop, a seat, the church) leaves
+			-- Mineclonia's navigation still bound for its cell.
+			follower.end_native(self)
+			return result
 		end
 	end
 	profile.wrap_staticdata(def)
