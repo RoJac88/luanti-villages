@@ -488,6 +488,7 @@ end
 
 return {
 	install = install,
+	enabled = enabled,
 	add = add,
 	reputation = reputation,
 	share = share,

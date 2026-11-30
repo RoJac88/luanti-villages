@@ -78,7 +78,7 @@ Note a villager's values and wait 20 minutes of real time on the server, then lo
 
 ## Golem summoning
 
-`golem_summon.lua` replaces VoxeLibre's rule. `debug.txt` has a `[living_villages] golem:` line for
+`panic.lua` replaces VoxeLibre's rule. `debug.txt` has a `[living_villages] golem:` line for
 each summon, saying whether it was panic or gossip and how many villagers counted. Use a village
 whose villagers have slept at least one night.
 
@@ -91,5 +91,18 @@ whose villagers have slept at least one night.
 - In daytime with no monster, five rested villagers about the bell or the tavern sometimes summon a
   golem when a conversation ends (`gossip`). Never a third one with two already within 48.
 - A summoned golem walked 40 or more nodes away paths back to where it appeared.
+- Kill a villager in front of two others that have slept (one kill puts a witness at -125). Walking
+  up to them, within 8, they run from you, and a golem appears (`panic`) that attacks you.
 - With `living_villages_golem_summon` off, VoxeLibre's rule is back: any monster near three villagers,
   checked every 30 s.
+
+## Fleeing
+
+`debug.txt` has a `[living_villages] panic: villager ... flees from` line when one starts running.
+
+- A zombie within 8 in sight sends a villager running away from it for about 5 s, longer while it
+  stays in sight. A skeleton or creeper does not.
+- A villager in a conversation, on its way somewhere or at work runs too, then goes back to what it
+  was doing. A seated diner or churchgoer, a sleeper and one in a trade window stay put.
+- A player a villager thinks well or nothing of is not run from; one at -100 or below is, within 8.
+- With `living_villages_flee` off nobody runs, but golems still come.
