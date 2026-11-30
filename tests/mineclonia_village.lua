@@ -91,4 +91,32 @@ do
 	assert(village.notice(v, index) == true and #index.known == 2)
 end
 
+-- A village still "pending" is handed to on_pending once a session, new or not; one placed is not.
+do
+	local index = new_index()
+	local handed = {}
+	village.on_pending = function(entry) handed[#handed + 1] = entry end
+	local far = {x = 900, y = 20, z = 900}
+	village.notice({_bell = far}, index)
+	assert(#handed == 1 and handed[1].placement == "pending" and handed[1].bell.x == 900)
+	village.notice({_bell = far}, index)
+	village.notice({_bell = {x = 905, y = 20, z = 900}}, index)
+	assert(#handed == 1, "once a session")
+	-- One left pending from before (no villager has noticed it this session) is handed over too.
+	local old = {x = -900, y = 20, z = 900}
+	index.update_village(old, village.RADIUS, function(entry)
+		entry.game, entry.bell, entry.placement = "mineclonia", old, "pending"
+	end)
+	village.notice({_bell = old}, index)
+	assert(#handed == 2 and handed[2].bell.x == -900)
+	-- Placed: never again.
+	local done = {x = 900, y = 20, z = -900}
+	index.update_village(done, village.RADIUS, function(entry)
+		entry.game, entry.bell, entry.placement = "mineclonia", done, "placed"
+	end)
+	village.notice({_bell = done}, index)
+	assert(#handed == 2)
+	village.on_pending = nil
+end
+
 print("mineclonia_village.lua: ok")

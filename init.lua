@@ -950,6 +950,12 @@ if not dofile(core.get_modpath("living_villages") .. "/loomless_house.lua").inst
 		.. "or settlements.schematic_table is missing; every small house keeps its loom")
 end
 village_index = dofile(core.get_modpath("living_villages") .. "/village_index.lua")
+-- On Mineclonia a village still "pending" gets our buildings placed (step 2b of the design),
+-- unless living_villages_mineclonia_buildings is off.
+if game.mineclonia and core.settings:get_bool("living_villages_mineclonia_buildings", true) then
+	local mineclonia_buildings = dofile(core.get_modpath("living_villages") .. "/mineclonia_buildings.lua")
+	mineclonia_village.on_pending = function(entry) mineclonia_buildings.start(village_index, entry) end
+end
 -- The cartographer's charts (ticket 38a): sites for explorer maps, found by generating land.
 charting = dofile(core.get_modpath("living_villages") .. "/charting.lua").install({
 	village_index = village_index, storage = path_storage, structures = rawget(_G, "mcl_structures")})

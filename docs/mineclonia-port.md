@@ -288,7 +288,13 @@ work.
    with beds to spare; never a claimed job block or a street), done in `mineclonia_sites.lua`;
    (b) placing. Headless: on a
    platform with houses round a bell, the tavern lands next to the bell, the houses it
-   replaced are gone whole, their villagers rehoused, every door reachable.
+   replaced are gone whole, their villagers rehoused, every door reachable. Done
+   (`mineclonia_layout.lua`, `mineclonia_buildings.lua`): a site is taken only if a path
+   leads from its entrance to a street (the entrance faces the bell when that side has one,
+   else the other way); the schematic goes one node above the site's floor, its containers,
+   smoker, jukebox and plates constructed, and a grass path is laid to the street. The
+   rotation is Luanti's `blitToVManip` (at 90 a cell's x becomes its z), confirmed headless by
+   the doors landing where predicted.
 3. Staffing them: a keeper on duty, the butcher cooking, a dinner served. On the thinkpad
    world: diners at the tavern, hunger falling back.
 4. The church exported and placed; the pulpit and cleric staffed.
@@ -326,6 +332,13 @@ the mod must find the village by its bell exactly once, at the platform's bell. 
 platform is fenced so no villager wanders out of the loaded area. It also
 lists the item names Mineclonia lacks. It needs `mcl_cozy`; by default it borrows VoxeLibre's
 (`LV_MCL_COZY` to change).
+
+The `place` scenario (`run.sh --scenario place`) builds a village on the flat world instead: a
+cross of grass-path streets through a bell, four 7x7 houses with a bed each in every quarter
+near it, two larger ones further out with six beds each, four villagers. It passes when the
+tavern stands within 20 of the bell having replaced a house, both buildings' doors are where
+`mineclonia_layout.rotate` puts them, every house is standing whole or gone whole, the butcher
+replaced nothing, both have a path to a street, and every villager has a bed.
 
 ## Quick load check
 

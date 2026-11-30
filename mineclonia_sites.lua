@@ -78,7 +78,7 @@ local function key(x, y, z) return x .. "," .. y .. "," .. z end
 
 -- The area round the bell, from `get(x, y, z)` (a node name) over minp..maxp:
 -- columns[hkey] = {surface = y or nil, class, houses = {id = true}}, houses[id] = {beds,
--- claimed, nodes, minp, maxp, whole}. `opts.claimed(x, y, z)` says whether a job block there
+-- claimed, nodes, cells, minp, maxp, whole}. `opts.claimed(x, y, z)` says whether a job block there
 -- is claimed; `opts.height` is how far above the ground a footprint reaches.
 function M.survey(get, group, minp, maxp, opts)
 	opts = opts or {}
@@ -91,7 +91,7 @@ function M.survey(get, group, minp, maxp, opts)
 	end
 	local function flood(x0, y0, z0)
 		local id = #area.houses + 1
-		local house = {beds = 0, claimed = false, nodes = 0, whole = true,
+		local house = {beds = 0, claimed = false, nodes = 0, whole = true, cells = {},
 			minp = {x = x0, y = y0, z = z0}, maxp = {x = x0, y = y0, z = z0}}
 		area.houses[id] = house
 		local stack = {{x0, y0, z0}}
@@ -101,6 +101,7 @@ function M.survey(get, group, minp, maxp, opts)
 			local x, y, z = p[1], p[2], p[3]
 			local name = get(x, y, z)
 			house.nodes = house.nodes + 1
+			house.cells[house.nodes] = {x = x, y = y, z = z}
 			if (group(name, "bed_bottom") or 0) > 0 then house.beds = house.beds + 1 end
 			if opts.claimed and opts.claimed(x, y, z) then house.claimed = true end
 			local lo, hi = house.minp, house.maxp
@@ -224,14 +225,15 @@ end
 -- The best site for a footprint `size` ({x, z}) round `bell`, trying both orientations
 -- (`rotation` 0 keeps x along x, 90 swaps them), or nil. `opts.villagers` is how many live
 -- there; `opts.taken` the footprints already placed; `opts.free_only` keeps it off
--- anything but free ground.
+-- anything but free ground; `opts.accept(site)`, if given, must say yes too, asked of the
+-- sites best first (mineclonia_buildings.lua: a way from the entrance to a street).
 function M.choose(area, bell, size, opts)
 	opts = opts or {}
 	local config = opts.config or M.config
 	local beds_left = area.beds - (opts.villagers or 0) - config.spare_beds - (opts.beds_removed or 0)
 	local scoring = {config = config, taken = opts.taken, free_only = opts.free_only,
 		beds_left = math.max(beds_left, 0)}
-	local best
+	local found = {}
 	for _, rotation in ipairs({0, 90}) do
 		local sx, sz = size.x, size.z
 		if rotation == 90 then sx, sz = sz, sx end
@@ -239,14 +241,23 @@ function M.choose(area, bell, size, opts)
 			for z = bell.z - config.reach, bell.z + config.reach - sz + 1 do
 				local lo, hi = {x = x, z = z}, {x = x + sx - 1, z = z + sz - 1}
 				local site = M.score(area, bell, lo, hi, scoring)
-				if site and (not best or site.score < best.score) then
+				if site then
 					site.rotation = rotation
-					best = site
+					found[#found + 1] = site
 				end
 			end
 		end
 	end
-	return best
+	table.sort(found, function(a, b)
+		if a.score ~= b.score then return a.score < b.score end
+		if a.minp.x ~= b.minp.x then return a.minp.x < b.minp.x end
+		if a.minp.z ~= b.minp.z then return a.minp.z < b.minp.z end
+		return a.rotation < b.rotation
+	end)
+	for _, site in ipairs(found) do
+		if not opts.accept or opts.accept(site) then return site end
+	end
+	return nil
 end
 
 return M

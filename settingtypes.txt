@@ -221,3 +221,8 @@ living_villages_profile_log_seconds (Profile log interval) int 60 0 3600
 # generating likely land around the village, one chunk at a time (ticket 38a). Seconds
 # between chunks: more is gentler on a busy server.
 living_villages_charting_pause (Pause between chunks a chart generates) float 2 0 60
+
+# On Mineclonia, place this mod's tavern and butcher in a village the first time it is loaded,
+# beside Mineclonia's own buildings: the tavern near the bell, replacing fields and houses whose
+# beds the village can spare. Turn off to leave Mineclonia's villages as they generate.
+living_villages_mineclonia_buildings (Place our buildings in Mineclonia villages) bool true
