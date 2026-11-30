@@ -63,7 +63,9 @@ start)
 	stamp=$(date +%Y%m%d-%H%M)
 	log="$w/logs/$stamp.log"; mkdir -p "$w/logs"; echo "$log" > "$w/logs/current"
 	winw=$(cygpath -w "$w"); winconf=$(cygpath -w "$w/server.conf"); winlog=$(cygpath -w "$log")
-	powershell.exe -NoProfile -Command "(Start-Process -PassThru -FilePath '$LUANTI_EXE' -WindowStyle Hidden -ArgumentList '--server','--world','\"$winw\"','--gameid','mineclone2','--config','\"$winconf\"','--port','$port','--logfile','\"$winlog\"').Id" | tr -d '\r' > "$w/server.pid"
+	# The world's own game (mineclone2 for VoxeLibre, mineclonia).
+	game=$(sed -n 's/^gameid *= *//p' "$w/world.mt" | tr -d '\r'); game=${game:-mineclone2}
+	powershell.exe -NoProfile -Command "(Start-Process -PassThru -FilePath '$LUANTI_EXE' -WindowStyle Hidden -ArgumentList '--server','--world','\"$winw\"','--gameid','$game','--config','\"$winconf\"','--port','$port','--logfile','\"$winlog\"').Id" | tr -d '\r' > "$w/server.pid"
 	sleep 8
 	running && echo "started $name on port $port, log $log (code $(cat "$w/worldmods/living_villages/.lvw_version" 2>/dev/null))" || { echo "server did not start"; tail -5 "$log"; } ;;
 stop)
