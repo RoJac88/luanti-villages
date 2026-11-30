@@ -7,10 +7,13 @@
 -- planner (game.native_gopath). And a trip of this mod's own (gopath with a callback, as
 -- the farmer's or the tavern's) must arrive: from TRIP_AT, villager 1 is sent round a wall,
 -- through a gap at its end, to TRIP_TARGET, and must get there within TRIP_SECONDS; told
--- it arrived anywhere else, it fails. And each must have the mod's view of its claims
--- (mineclonia_claims.lua): an `_id`, `_bed` and `_jobsite` matching Mineclonia's `_home` and
--- `_job_site`, and the claim mark on both nodes; and villager 2, saved and made again at
--- RELOAD_AT as an unloaded block would, keeps its `_id`, profession, trades and home.
+-- it arrived anywhere else, it fails. Past the gap the ground rises a full block from a
+-- grass path (15/16 high), a 1 1/16 step only a jump clears: Mineclonia's jump, not
+-- VoxeLibre's (init.lua keeps Mineclonia's jump_height). And each must have the mod's view
+-- of its claims (mineclonia_claims.lua): an `_id`, `_bed` and `_jobsite` matching
+-- Mineclonia's `_home` and `_job_site`, and the claim mark on both nodes; and villager 2,
+-- saved and made again at RELOAD_AT as an unloaded block would, keeps its `_id`,
+-- profession, trades and home.
 local core = minetest
 
 local RUN = tonumber(core.settings:get("lv_mineclonia_seconds")) or 150
@@ -19,7 +22,7 @@ local G = 9
 local TRIP_AT, TRIP_SECONDS = 40, 60
 local RELOAD_AT = 120
 local WALL_X = -9
-local TRIP_TARGET = vector.new(-11, G, -8)
+local TRIP_TARGET = vector.new(-11, G + 1, -8)
 
 local out = io.open(core.get_worldpath() .. "/mineclonia.log", "w")
 local function log(...)
@@ -97,6 +100,13 @@ local function build()
 	-- The trip's wall: from one edge to a two-node gap at the other.
 	for z = -12, 9 do
 		for y = G, G + 2 do core.set_node(vector.new(WALL_X, y, z), {name = "mcl_core:stone"}) end
+	end
+	-- Past the gap: grass path in it, then ground one full block up.
+	for z = 10, 12 do
+		for x = WALL_X, WALL_X + 1 do core.set_node(vector.new(x, G - 1, z), {name = "mcl_core:grass_path"}) end
+	end
+	for x = -12, WALL_X - 1 do
+		for z = -12, 12 do core.set_node(vector.new(x, G, z), {name = "mcl_core:stone"}) end
 	end
 	for i = 1, 4 do
 		villagers[i] = core.add_entity(vector.new(-2 + i, G + 0.5, 0), "mobs_mc:villager")
@@ -199,7 +209,7 @@ local function trip_step()
 	trip.asked = clock
 	local started = e:gopath(TRIP_TARGET, function()
 		local pos = villagers[1]:get_pos()
-		if pos and vector.distance(vector.new(pos.x, TRIP_TARGET.y, pos.z), TRIP_TARGET) <= 1.5 then
+		if pos and pos.y > G and vector.distance(vector.new(pos.x, TRIP_TARGET.y, pos.z), TRIP_TARGET) <= 1.5 then
 			trip.arrived = clock
 		else
 			trip.failed = "told it arrived at " .. where(pos)
