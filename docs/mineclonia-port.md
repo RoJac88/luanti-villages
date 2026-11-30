@@ -102,8 +102,35 @@ there.
 
 Our trips mostly start from our own claims, which Mineclonia keeps elsewhere: it has `_home` and
 `_job_site` where VoxeLibre has `_bed` and `_jobsite` (and keeps them as POIs, not bed or block
-metadata). So on Mineclonia the bed walk, the farmer, and every job of ours keyed on `_jobsite`
-don't start yet. That mapping is the next step.
+metadata). PR 3 (below) maps them.
+
+### Claims and `_id` (PR 3)
+
+Mineclonia villagers have no `_id`, which the mod keys on in about 56 files (claims,
+possessions, logs, the duplicate check), and keep their claims in `_home` and `_job_site`, as
+points of interest, where the mod reads `_bed`, `_jobsite` and the node's `villager` meta in
+about 60. Rather than touch every module, `mineclonia_claims.lua` makes a Mineclonia villager
+look like a VoxeLibre one, with Mineclonia owning every claim:
+
+- `activate` gives it an `_id` (32 hex digits from a `PcgRandom` seeded by the clock, as
+  VoxeLibre's `mcl_util.gen_uuid`; `math.random` is not seeded, and the first version handed
+  out the same ids on every start, which the duplicate check would have culled). Mineclonia
+  saves it with every other field.
+- `sync`, at the top of each step, copies `_home` to `_bed` and `_job_site` to `_jobsite` and
+  keeps the `villager` mark on both nodes (written again every 5 s in case a module cleared it).
+  A job block of one of our roles (jukebox, pulpit, bench, stand) stays while Mineclonia gives
+  none.
+- `release` lets a claim go through Mineclonia (`relinquish_home`, `relinquish_job_site`): the
+  unreachable-claim release and the player's-bed release in `navigation.lua`.
+- The copies are never saved. Mineclonia's `post_load_staticdata` takes a villager saved with
+  `_bed`, `_jobsite`, or `state` with `_bell` for an old VoxeLibre villager and "upgrades" it.
+  Seen with the strip turned off: a reloaded villager came back with a new `_id` and its 3 trades
+  gone.
+- Off on Mineclonia, since they would fight its claims: `job_seek.lua` (its own
+  `acquire_job_site` employs), `bed_swap.lua`, `nitwit.lua` (VoxeLibre's demotion only).
+
+Still to look at: `births.lua` (Mineclonia breeds villagers itself), `child_jobs.lua`, and the
+roles that claim their own blocks (keeper, Builder, cleric's pulpit, alchemist, woodcutter).
 
 Our planner knows VoxeLibre's door names (`mcl_doors:wooden_door_*`); Mineclonia's are
 `mcl_doors:door_<wood>_b_1` and the like, so the planner may treat them as walls. Not checked yet. The keeper's and the Builder's `gopath` wrappers
@@ -150,9 +177,9 @@ it needs its own Mineclonia path.
 1. **Compat layer.** One module that detects the game and covers item names and mob movement
    (`gopath`, jump, turn). The tests and the probe and town tools take the game as a parameter.
    Started: `game.lua` detects the game and keeps Mineclonia's own `gopath` calls on its
-   pathfinder (PR 1); our own trips walk on Mineclonia's navigation (PR 2). Next: our claims
-   on Mineclonia's (`_bed`/`_jobsite` against `_home`/`_job_site` and its POIs), then door
-   names in the planner.
+   pathfinder (PR 1); our own trips walk on Mineclonia's navigation (PR 2); claims and `_id`
+   (PR 3). Next: watch the thinkpad world for what our jobs do now they start; door names in
+   the planner; births and the roles that claim their own blocks.
 2. **Villager behaviour on Mineclonia's schedules.** Our systems become activities or hooks in its
    schedule; keep its sleep, gossip, panic, bell and golems. Check with villagers in a real
    Mineclonia village.
@@ -171,7 +198,9 @@ bell, adds 4 villagers and logs each one's place, profession, schedule, bed, job
 Mineclonia activity every 15 s. It passes when each claims a bed and a job block and walks at
 least 24 nodes, none of Mineclonia's `gopath` calls is kept from its pathfinder, and a trip of
 ours (villager 1 sent round a wall, through a gap at its far end, from 40 s) arrives at its
-target within 60 s. The platform is fenced so no villager wanders out of the loaded area. It also
+target within 60 s. Each villager must have an `_id`, `_bed` and `_jobsite` matching `_home` and
+`_job_site` and the claim marks, and villager 2, saved and made again at 120 s, must keep its
+`_id`, profession, trades and home. The platform is fenced so no villager wanders out of the loaded area. It also
 lists the item names Mineclonia lacks. It needs `mcl_cozy`; by default it borrows VoxeLibre's
 (`LV_MCL_COZY` to change).
 

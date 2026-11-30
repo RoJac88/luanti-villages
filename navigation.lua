@@ -14,6 +14,8 @@ local planner = dofile(core.get_modpath("living_villages") .. "/planner.lua")
 local doors = dofile(core.get_modpath("living_villages") .. "/doors.lua")
 local route_queue = dofile(core.get_modpath("living_villages") .. "/route_queue.lua")
 local follower = dofile(core.get_modpath("living_villages") .. "/follower.lua")
+local game = dofile(core.get_modpath("living_villages") .. "/game.lua")
+local mineclonia_claims = dofile(core.get_modpath("living_villages") .. "/mineclonia_claims.lua")
 local RETRY_SECONDS = 30
 local FAILURE_WAIT = 30
 -- A walk the follower gave up on (no progress, a villager in the way, off the
@@ -617,6 +619,13 @@ local claim_released = {}
 local function release_claim(self, kind)
 	local pos = kind == "bed" and self._bed or self._jobsite
 	if not pos then return end
+	-- Mineclonia owns its claims: let it go there.
+	if game.mineclonia and mineclonia_claims.release(self, kind, "unreachable") then
+		core.log("action", string.format("[living_villages] villager %s lets go of its %s at %s: no way there",
+			tostring(self._id), kind, core.pos_to_string(pos)))
+		for _, callback in ipairs(claim_released) do callback(self, kind, pos) end
+		return
+	end
 	local node = core.get_node_or_nil(pos)
 	if node and self._id and core.get_meta(pos):get_string("villager") == self._id then
 		core.get_meta(pos):set_string("villager", "")
@@ -1237,10 +1246,11 @@ local function install(def)
 		-- Vanilla claims the bed it stands beside when its search found it free,
 		-- a player's respawn bed set from its foot too. Let that go at once.
 		if self._bed and is_bed_bottom(self._bed) and player_bed(self._bed) then
-			if self._id and core.get_meta(self._bed):get_string("villager") == self._id then
-				core.get_meta(self._bed):set_string("villager", "")
-			end
 			local bed = self._bed
+			if game.mineclonia then mineclonia_claims.release(self, "bed", "player's bed") end
+			if self._id and core.get_meta(bed):get_string("villager") == self._id then
+				core.get_meta(bed):set_string("villager", "")
+			end
 			core.log("action", string.format("[living_villages] villager %s leaves the player's bed at %s",
 				tostring(self._id), core.pos_to_string(bed)))
 			self._bed = nil

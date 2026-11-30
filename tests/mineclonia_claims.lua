@@ -1,0 +1,90 @@
+-- Run with: lua tests/mineclonia_claims.lua
+-- mineclonia_claims.lua: a Mineclonia villager's claims as the mod reads them.
+local nodes, metas, now = {}, {}, 100
+local function key(pos) return pos.x .. "," .. pos.y .. "," .. pos.z end
+minetest = {
+	get_node_or_nil = function(pos) return nodes[key(pos)] and {name = nodes[key(pos)]} or nil end,
+	get_meta = function(pos)
+		local k = key(pos)
+		metas[k] = metas[k] or {}
+		return {
+			get_string = function(_, name) return metas[k][name] or "" end,
+			set_string = function(_, name, value) metas[k][name] = value end,
+		}
+	end,
+	get_gametime = function() return now end,
+}
+local claims = dofile("mineclonia_claims.lua")
+local function mark(pos) return (metas[key(pos)] or {}).villager or "" end
+
+local bed, job, jukebox = {x = 1, y = 0, z = 0}, {x = 5, y = 0, z = 0}, {x = 9, y = 0, z = 0}
+nodes[key(bed)], nodes[key(job)] = "mcl_beds:bed_red_bottom", "mcl_composters:composter"
+nodes[key(jukebox)] = "mcl_jukebox:jukebox"
+
+-- Activation: an _id, and the claims copied with their marks.
+local v = {_home = {x = 1, y = 0, z = 0}, _job_site = {x = 5, y = 0, z = 0}}
+claims.activate(v)
+assert(type(v._id) == "string" and v._id:match("^%x+$") and #v._id == 32, "an _id of 32 hex digits")
+local id = v._id
+claims.activate(v)
+assert(v._id == id, "kept across activations")
+assert(v._bed.x == 1 and v._jobsite.x == 5, "copies")
+assert(v._bed ~= v._home, "a copy, not Mineclonia's table")
+assert(mark(bed) == id and mark(job) == id, "claim marks")
+assert(claims.new_id() ~= claims.new_id())
+
+-- Another module clears a mark: written again within MARK_SECONDS.
+metas[key(job)].villager = ""
+claims.sync(v)
+assert(mark(job) == "", "not every step")
+now = now + 5
+claims.sync(v)
+assert(mark(job) == id, "again after 5 s")
+
+-- Mineclonia moves the job: the old mark goes, the new one comes.
+local job2 = {x = 6, y = 0, z = 0}
+nodes[key(job2)] = "mcl_composters:composter"
+v._job_site = {x = 6, y = 0, z = 0}
+claims.sync(v)
+assert(v._jobsite.x == 6 and mark(job2) == id and mark(job) == "")
+-- A mark someone else holds is not cleared.
+metas[key(job2)].villager = "other"
+v._job_site = nil
+claims.sync(v)
+assert(v._jobsite == nil and mark(job2) == "other")
+
+-- One of the mod's role blocks stays while Mineclonia gives no job, and goes when it gives one.
+v._jobsite = {x = 9, y = 0, z = 0}
+claims.sync(v)
+assert(v._jobsite and v._jobsite.x == 9, "the jukebox stays")
+v._job_site = {x = 5, y = 0, z = 0}
+claims.sync(v)
+assert(v._jobsite.x == 5, "Mineclonia's job wins")
+
+-- Release goes through Mineclonia.
+local reasons = {}
+v.relinquish_home = function(self, reason) reasons[#reasons + 1] = reason; self._home = nil end
+v.relinquish_job_site = function(self, reason) reasons[#reasons + 1] = reason; self._job_site = nil end
+assert(claims.release(v, "bed", "unreachable"))
+assert(v._home == nil and v._bed == nil and mark(bed) == "" and reasons[1] == "unreachable")
+assert(not claims.release(v, "bed", "again"), "nothing left to let go")
+assert(claims.release(v, "jobsite", "unreachable") and v._jobsite == nil)
+
+-- The save carries none of the copies, and they come back after.
+v._home, v._job_site, v.state = {x = 1, y = 0, z = 0}, {x = 5, y = 0, z = 0}, "gowp"
+claims.sync(v)
+local seen
+local data = claims.without_copies(v, function(self)
+	seen = {bed = self._bed, jobsite = self._jobsite, state = self.state, id = self._id, home = self._home}
+	return "saved"
+end)
+assert(data == "saved")
+assert(seen.bed == nil and seen.jobsite == nil and seen.state == nil, "Mineclonia's upgrade test sees none")
+assert(seen.id == id and seen.home, "its own fields and the _id are saved")
+assert(v._bed and v._jobsite and v.state == "gowp", "back on the live villager")
+
+-- No _id yet (before activation): nothing copied.
+local fresh = {_home = {x = 1, y = 0, z = 0}}
+claims.sync(fresh)
+assert(fresh._bed == nil)
+print("mineclonia_claims: ok")
