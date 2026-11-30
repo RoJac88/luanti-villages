@@ -242,8 +242,8 @@ replaces:
 
 - free ground: nothing added;
 - a field, a garden or decoration (crops and farmland, flowers, lamp posts, fences, hay):
-  a little;
-- a Mineclonia house: a lot, and only if the village can spare its beds (beds left, not
+  a little (0.02 a column: a tavern footprint all field adds 3.2);
+- a Mineclonia house: 5 each, so a house goes for a site 5 nodes nearer, and only if the village can spare its beds (beds left, not
   counting the house's, at least its villagers plus two for births; the thinkpad village has
   29 beds for 15). A house the footprint touches goes whole: its extent is the connected
   non-natural nodes from where the footprint meets it, and what lies outside the footprint is
@@ -283,9 +283,10 @@ work.
    48 of starts one, centred on the bell, `game = "mineclonia"`, `placement = "pending"`;
    step 2 places from that mark. The emerge round the bell moves to step 2, where the
    planning needs it.
-2. Planning and placing the tavern and the butcher: the site scoring as plain functions
+2. Planning and placing the tavern and the butcher, in two PRs: (a) the site scoring as plain functions
    (tests: free ground beats a field beats a house at the same distance; a house goes only
-   with beds to spare; never a claimed job block or a street), then placing. Headless: on a
+   with beds to spare; never a claimed job block or a street), done in `mineclonia_sites.lua`;
+   (b) placing. Headless: on a
    platform with houses round a bell, the tavern lands next to the bell, the houses it
    replaced are gone whole, their villagers rehoused, every door reachable.
 3. Staffing them: a keeper on duty, the butcher cooking, a dinner served. On the thinkpad
