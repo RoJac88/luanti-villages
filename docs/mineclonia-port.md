@@ -188,13 +188,82 @@ Options:
    see `mcl_villages/schemgen.lua`), so they appear at generation time. Villages come out more
    complete, but this ties us to an API Mineclonia is still changing.
 
-Not decided yet.
+Decided (2026-11-30): option 1, the buildings placed the first time a village is loaded. See
+"Our buildings in a Mineclonia village" below.
+
+### Food on Mineclonia (2026-11-30, thinkpad world)
+
+Two game days after the restart, 12 of 15 villagers were starving. Our food comes through the
+tavern, its keeper and the market, which a Mineclonia village does not have; every villager's
+pouch was empty. Mineclonia has a food chain of its own: its farmers harvest, bake bread and
+keep it, with carrots and potatoes, in their `_inventory` (food points as ours: bread 4, a crop
+1), but its villagers never eat; food only makes them willing to breed, and farmers share it
+only above 24 points. Hunger does not kill: a starving villager produces at a quarter of the
+rate and cannot become a parent. Decided: bring our buildings first, so our food chain runs as
+on VoxeLibre, rather than bridging to Mineclonia's food or turning hunger off.
 
 ### Tools
 
 `tools/lv_climb`, `tools/lv_probe` and `tools/lv_town` hard-code `gameid = mineclone2`.
 `lv_town` also builds its village through VoxeLibre's planner (`settlements.create_site_plan`), so
 it needs its own Mineclonia path.
+
+## Our buildings in a Mineclonia village (design)
+
+Mineclonia's village stays as it generated. The first time one is loaded, the mod places its
+own buildings beside it, from the schematics it already ships, and staffs them as on
+VoxeLibre.
+
+**What is placed.** The buildings our economy needs that a Mineclonia village lacks, in this
+order: the tavern (keeper, jukebox, pantry, plates; where villagers eat) and the butcher (who
+cooks for it), then the church (pulpit, cleric, the parish register). The market needs no
+building: its stalls stand on the plaza by the bell (`market_site.lua`) on holidays. A
+Mineclonia village has its own smiths, library, farms and houses, so ours stay out. The
+tavern, butcher and the rest are in `schematics/` already; every node name in them exists in
+Mineclonia, directly or through its aliases for VoxeLibre names (checked headless,
+2026-11-30). The church is VoxeLibre's stock church furnished in memory
+(`church_schematic.lua`), not a file of ours: it is exported furnished into `schematics/`,
+CC-BY-SA 4.0 with its credit in `LICENSE-media.md`, as the tavern was.
+
+**A village and its first load.** A Mineclonia villager keeps its village's bell in `_bell`
+(a POI, as its bed and job block), so a village is its bell. When a villager is active with a
+`_bell` that has no record of ours, the village is new to the mod: its record
+(`village_index.lua`, keyed by the bell's position) is made at once, marked "placing", so it
+is placed once, and the area round the bell is generated (`core.emerge_area`) before planning.
+A record that says "placed" is never planned again, so a player's changes stand. Villages the
+mod's VoxeLibre code recorded never meet this path: it runs only on Mineclonia.
+
+**Where.** `site_planner.plan` already approves level, dry sites near a centre, kept apart
+from each other and from structures. On Mineclonia it runs with a stand-in for the four
+`settlements` calls it uses (`schematic_table`, `find_surface`, `check_distance`,
+`surface_mat`), centred on the bell and reserving the tavern first, then the butcher and the
+church. Its structure scan (`env.scan`) reports Mineclonia's own buildings, fields and paths as
+structures, so a site never overlaps the village; a site that cannot be found within the
+planner's rings is given up and logged, and the village goes without that building.
+
+**Placing.** `core.place_schematic` with the shipped file, then what VoxeLibre's
+`place_schematics` and our wrappers do after it: the ground under the footprint filled, the
+nodes a schematic does not construct constructed (`village_buildings.CONSTRUCT`, the tavern's
+plates), chests left empty, and a path laid from the door to the nearest of the village's
+paths. The record lists each building, as on VoxeLibre, so the Builder and the census see it.
+
+**Staffing.** On VoxeLibre `village_staffing.lua` pairs job blocks with the villagers the
+generator spawns as it places the buildings. On Mineclonia the villagers already live there,
+so the new buildings are staffed from them: the butcher's smoker is left to Mineclonia's job
+search (a smoker is its butchers' job block), and the tavern's jukebox, a role of ours
+(`keeper.lua`: a keeper is a butcher underneath), goes to a villager Mineclonia left without
+work (5 of 15 on the thinkpad world), claimed the way `job_blocks.lua` claims it. Whether
+that claim holds under Mineclonia's job search is checked here, the open item from the claims
+work.
+
+**Steps,** a PR each:
+1. Bells and records: a village found by a villager's `_bell`, its record made and marked
+   once. Headless: a bell and a villager on the platform make one record, a reload none.
+2. Planning and placing the tavern and the butcher with the `settlements` stand-in. Headless:
+   both stand on level ground off the platform's village, doors reachable.
+3. Staffing them: a keeper on duty, the butcher cooking, a dinner served. On the thinkpad
+   world: diners at the tavern, hunger falling back.
+4. The church exported and placed; the pulpit and cleric staffed.
 
 ## Plan
 
@@ -207,7 +276,7 @@ it needs its own Mineclonia path.
 2. **Villager behaviour on Mineclonia's schedules.** Our systems become activities or hooks in its
    schedule; keep its sleep, gossip, panic, bell and golems. Check with villagers in a real
    Mineclonia village.
-3. **Village buildings,** per the option chosen above.
+3. **Village buildings,** placed beside Mineclonia's on a village's first load (see the design above).
 4. **Align VoxeLibre.** Where Mineclonia's behaviour differs and is reasonable, change the
    VoxeLibre side to match.
 
