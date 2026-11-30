@@ -22,6 +22,8 @@ local NIGHT_FROM, MORNING = 19200 / 24000, 5400 / 24000
 core.register_on_mods_loaded(function()
 	local class = mcl_mobs.mob_class
 	local original = class.player_in_active_range
+	-- Mineclonia has none: its mobs run with no player near.
+	if not original then return end
 	class.player_in_active_range = function(self, ...)
 		if self.name == "mobs_mc:villager" then return true end
 		return original(self, ...)
