@@ -246,7 +246,8 @@ end
 -- times the best variety factor among them (view.variety, variety.lua): a guest tired of
 -- every dish on offer values the dinner less. With what it has `heard` (ticket 39c), a
 -- loaf's worth scaled down to the cheapest prepared food offered (street_cost), where
--- that is under its reference price for a loaf: it would feed itself for that. Its urgency,
+-- that is under its reference price for a loaf: it would feed itself for that. Not when
+-- starving: then it dines at its loaf's worth. Its urgency,
 -- money factor and variety apply as before. A dear street loaf no longer makes a dear
 -- dinner look fair. Returns whether it dines and what a dinner is worth to it.
 function M.wants(self, price, day, assess, dishes, heard)
@@ -259,7 +260,12 @@ function M.wants(self, price, day, assess, dishes, heard)
 		for _, dish in ipairs(dishes) do best = math.max(best, view.variety(dish)) end
 		value = value / view.variety(BREAD) * best
 	end
-	local street = M.street_cost(heard)
+	-- Not a starving one: it eats tonight, and the street food is a trip away and may not be
+	-- there. On the thinkpad Mineclonia world (2026-12-01) nine starving villagers holding 95
+	-- to 327 emeralds valued a loaf at 60 to 125, heard a butcher with 2 emeralds offer a
+	-- baked potato at 8.4, and turned a 62-emerald dinner down every evening for the keeper's
+	-- 1-emerald raw plate, until the keeper had nothing left to stock it with.
+	local street = food.state(self) ~= "starving" and M.street_cost(heard) or nil
 	local loaf = prices.price(self._villages_prices, BREAD)
 	if street and loaf and street < loaf then value = value * street / loaf end
 	local dines = value >= price
