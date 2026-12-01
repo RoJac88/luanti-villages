@@ -162,7 +162,7 @@ do
 		{kind = "has", item = "mcl_farming:potato_item", price = 0.1},
 	}
 	assert(near(dinner.street_cost(heard), 2 / 4 * 4), "cooked fish's 2 for 4 points: raw food and needs left out")
-	local guest = villager("sc", {[EMERALD] = 72}, {_villages_food = 0})
+	local guest = villager("sc", {[EMERALD] = 72}, {_villages_food = 1})
 	local worth = possessions.assess(guest).value(BREAD)
 	local cheap = {{kind = "has", item = FISH, price = LOAF / 4}}
 	assert(dinner.wants(guest, math.floor(worth), 1, possessions.assess), "worth a loaf")
@@ -172,7 +172,14 @@ do
 	assert(dinner.wants(guest, math.floor(worth / 4), 1, possessions.assess, nil, cheap), "a quarter of the worth is fair")
 	-- Street food dearer than its loaf price raises nothing.
 	guest._villages_dinner_choice = nil
+	worth = possessions.assess(guest).value(BREAD)
 	assert(not dinner.wants(guest, math.ceil(worth) + 1, 1, possessions.assess, nil, {{kind = "has", item = FISH, price = LOAF * 10}}))
+	-- Starving, it dines at its loaf's worth: the street food is a trip away.
+	local starving = villager("st", {[EMERALD] = 72}, {_villages_food = 0})
+	local need = possessions.assess(starving).value(BREAD)
+	assert(dinner.wants(starving, math.floor(need), 1, possessions.assess, nil, cheap), "starving: tonight's dinner")
+	assert(not dinner.wants(villager("st2", {[EMERALD] = 72}, {_villages_food = 0}), math.ceil(need) + 1, 1,
+		possessions.assess, nil, cheap), "not above its worth")
 end
 -- Paying teaches it more than seeing: LEARN_TRADE.
 local payer = villager("pay", {})
