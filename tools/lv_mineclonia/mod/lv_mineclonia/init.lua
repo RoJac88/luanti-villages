@@ -206,6 +206,33 @@ local function reload_step()
 	log("%4.0f reload: v2 %s %s", clock, tostring(a._id), reload.failed or "kept its _id, profession, trades and home; v3 its _id and tier")
 end
 
+-- Professions Mineclonia lacks (mineclonia_professions.lua): with bread at their feet its
+-- item pickup asserted on them and stopped the server; a builder saved and loaded again
+-- went through its post_load_staticdata.
+local STRANGERS_AT = 20
+local strangers = {}
+local function strangers_step()
+	if strangers.done or clock < STRANGERS_AT then return end
+	strangers.done = true
+	for i, profession in ipairs({"unemployed", "builder"}) do
+		local pos = vector.new(-8 + 2 * i, G + 0.5, 6)
+		local object = core.add_entity(pos, "mobs_mc:villager")
+		local e = object and object:get_luaentity()
+		if e then
+			e._profession = profession
+			if profession == "builder" then
+				local data = e:get_staticdata()
+				object:remove()
+				object = core.add_entity(pos, "mobs_mc:villager", data)
+			end
+			strangers[i] = {object = object, profession = profession}
+			core.add_item(vector.offset(pos, 1, 0, 0), "mcl_farming:bread 2")
+			core.add_item(vector.offset(pos, 0, 0, 1), "mcl_core:emerald")
+		end
+	end
+	log("%4.0f strangers: an unemployed villager and a builder, bread at their feet", clock)
+end
+
 local function verdict()
 	local failures, distances = {}, {}
 	for i in ipairs(villagers) do distances[i] = string.format("%.0f", walked[i]) end
@@ -213,6 +240,14 @@ local function verdict()
 	log("Mineclonia's gopath calls %d, kept from its pathfinder %d", native_calls, diverted)
 	if not trip.arrived then failures[#failures + 1] = "trip: " .. (trip.failed or "never arrived") end
 	if not reload.done or reload.failed then failures[#failures + 1] = "reload: " .. (reload.failed or "not run") end
+	for i, stranger in ipairs(strangers) do
+		local e = stranger.object and stranger.object:get_luaentity()
+		local profession = e and e._profession
+		if profession ~= stranger.profession then
+			failures[#failures + 1] = "stranger " .. i .. " " .. stranger.profession .. " became " .. tostring(profession)
+		end
+	end
+	if not strangers.done or #strangers < 2 then failures[#failures + 1] = "strangers not made" end
 	if diverted > 0 then failures[#failures + 1] = diverted .. " gopath calls diverted" end
 	log("villages found: %d %s", #found, table.concat(found, " "))
 	if #found ~= 1 or found[1] ~= core.pos_to_string(BELL) then
@@ -285,6 +320,7 @@ core.register_globalstep(function(dtime)
 	end
 	trip_step()
 	reload_step()
+	strangers_step()
 	-- A walk given up is planned again by navigation.lua; one dropped altogether is asked again.
 	local e = villagers[1] and villagers[1]:get_luaentity()
 	if trip.walking and not trip.arrived and e and not e._villages_goto_route then trip.walking = nil end
