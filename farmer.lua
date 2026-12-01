@@ -30,6 +30,8 @@ local news = dofile(core.get_modpath("living_villages") .. "/market_news.lua")
 local ledger = dofile(core.get_modpath("living_villages") .. "/ledger.lua")
 local cells = dofile(core.get_modpath("living_villages") .. "/cells.lua")
 local asks = dofile(core.get_modpath("living_villages") .. "/asks.lua")
+local game = dofile(core.get_modpath("living_villages") .. "/game.lua")
+local farm_chest = game.mineclonia and dofile(core.get_modpath("living_villages") .. "/mineclonia_farm_chest.lua") or nil
 
 -- Farm output (ticket 18). VoxeLibre's crops take some 2800 s of loaded time to ripen
 -- beside their own kind, so a farmer mostly waits on its field. In the work stage, with
@@ -277,6 +279,10 @@ end
 local function chests_of(self, session, now)
 	if not session.chests or now >= session.chests_at then
 		session.chests = stock.find_chests(self._jobsite)
+		-- Mineclonia's farms come without one (mineclonia_farm_chest.lua).
+		if #session.chests == 0 and farm_chest and farm_chest.place(self._jobsite, self._id) then
+			session.chests = stock.find_chests(self._jobsite)
+		end
 		session.chests_at = now + CHEST_SCAN_SECONDS
 	end
 	return session.chests
