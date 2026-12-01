@@ -87,4 +87,8 @@ assert(v._bed and v._jobsite and v.state == "gowp", "back on the live villager")
 local fresh = {_home = {x = 1, y = 0, z = 0}}
 claims.sync(fresh)
 assert(fresh._bed == nil)
+-- Mineclonia's job search stays off a villager on one of our roles, not off one on its own job.
+assert(claims.holds_own_job({_jobsite = jukebox}))
+assert(not claims.holds_own_job({_jobsite = job, _job_site = job}))
+assert(not claims.holds_own_job({}))
 print("mineclonia_claims: ok")

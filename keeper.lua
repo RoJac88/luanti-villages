@@ -30,6 +30,8 @@ local music = dofile(core.get_modpath("living_villages") .. "/music.lua")
 local stock = dofile(core.get_modpath("living_villages") .. "/farm_stock.lua")
 local food = dofile(core.get_modpath("living_villages") .. "/food.lua")
 local duty = dofile(core.get_modpath("living_villages") .. "/tavern_duty.lua")
+local game = dofile(core.get_modpath("living_villages") .. "/game.lua")
+local claims = dofile(core.get_modpath("living_villages") .. "/mineclonia_claims.lua")
 local S = core.get_translator and core.get_translator("living_villages") or function(message) return message end
 local JUKEBOX = "mcl_jukebox:jukebox"
 local BASE_PROFESSION = "butcher"
@@ -130,7 +132,9 @@ end
 local function wants_jukebox(self)
 	if self.child or not self._id or self._jobsite or self._villages_farm_seek
 		or self._villages_left_unemployed then return false end
-	return self._profession == "unemployed" or self._villages_keeper == true
+	-- Mineclonia leaves an unemployed villager's profession nil.
+	return self._profession == "unemployed" or (game.mineclonia and self._profession == nil)
+		or self._villages_keeper == true
 end
 
 local function employ(self, pos)
@@ -189,6 +193,10 @@ local function take_over(self, pos)
 	-- can fail halfway: once the old job is released, employ() must succeed.
 	if not is_jukebox(pos) or not unclaimed(pos) or has_traded(self) then return false end
 	local previous = self._jobsite
+	-- On Mineclonia the old job goes through Mineclonia, or its `_job_site` would be copied
+	-- back over the jukebox (mineclonia_claims.sync) and leave the jukebox to the next one
+	-- (thinkpad world: a cleric and another villager both became its keeper in one second).
+	if game.mineclonia and self._job_site then claims.release(self, "jobsite", "keeper") end
 	if previous and core.get_meta(previous):get_string("villager") == self._id then
 		core.get_meta(previous):set_string("villager", "")
 	end

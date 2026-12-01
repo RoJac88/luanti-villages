@@ -203,7 +203,8 @@ local function verdict()
 			failures[#failures + 1] = "v" .. i .. " unloaded"
 		else
 			if not e._home then failures[#failures + 1] = "v" .. i .. " no bed" end
-			if not e._job_site then failures[#failures + 1] = "v" .. i .. " no job block" end
+			-- A nitwit (Mineclonia makes some at random) never takes a job.
+			if not e._job_site and e._profession ~= "nitwit" then failures[#failures + 1] = "v" .. i .. " no job block" end
 			if walked[i] < WALK then failures[#failures + 1] = string.format("v%d walked %.0f", i, walked[i]) end
 			local problem = e._home and e._job_site and claims_problem(e)
 			if problem then failures[#failures + 1] = "v" .. i .. " " .. problem end

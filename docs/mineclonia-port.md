@@ -296,7 +296,27 @@ work.
    rotation is Luanti's `blitToVManip` (at 90 a cell's x becomes its z), confirmed headless by
    the doors landing where predicted.
 3. Staffing them: a keeper on duty, the butcher cooking, a dinner served. On the thinkpad
-   world: diners at the tavern, hunger falling back.
+   world: diners at the tavern, hunger falling back. First part done:
+   - Mineclonia's villagers find job blocks through a search cache (`mcl_util`
+     `spatialindex.lua`) that reads each 16-node section once and hears of later nodes only
+     through `on_placenode`, which `place_schematic` does not fire. So nobody took the smoker
+     we placed until a restart. `mineclonia_buildings.lua` now calls those caches' own
+     `on_placenode` handlers (found by their source file; the other handlers want a player)
+     for the job blocks and beds it places.
+   - `keeper.lua` counts a nil profession as unemployed (Mineclonia's), so an unemployed
+     villager takes the jukebox by day instead of only in the evening's take-over.
+   - The take-over lets the old job go through Mineclonia (`mineclonia_claims.release`).
+     Before, its `_job_site` was copied back over the jukebox claim and left the jukebox to
+     the next villager: on the thinkpad world a cleric and another villager both became its
+     keeper in one second, and the cleric lost its job.
+   - A villager on one of our roles skips Mineclonia's `acquire_job_site`
+     (`mineclonia_claims.holds_own_job`): a keeper is a butcher underneath and would walk off
+     to claim a free smoker.
+
+   Headless (`--scenario place`): one villager takes the smoker and another the jukebox
+   (without the cache fix, nobody takes the smoker). Still open: the food reaching the tavern.
+   Mineclonia's farmers harvest into their own `_inventory`, which our market does not see,
+   so the farmers have nothing to sell.
 4. The church exported and placed; the pulpit and cleric staffed.
 
 ## Plan

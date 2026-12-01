@@ -101,6 +101,13 @@ function M.activate(self)
 	M.sync(self)
 end
 
+-- Whether the villager holds a job block of one of this mod's roles (the jukebox, the
+-- pulpit, the bench...), which Mineclonia's job search must leave alone: a keeper is a
+-- butcher underneath, and would walk off to claim a free smoker.
+function M.holds_own_job(self)
+	return self._job_site == nil and own_job_block(self._jobsite)
+end
+
 -- Lets the bed ("bed") or job block ("jobsite") go through Mineclonia; true if it had one.
 function M.release(self, kind, reason)
 	if kind == "bed" and self._home and self.relinquish_home then

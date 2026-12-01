@@ -919,6 +919,15 @@ core.register_on_mods_loaded(function()
 			follower.end_native(self)
 			return result
 		end
+		-- A villager on one of our roles keeps it: Mineclonia's job search (which takes a
+		-- free job block of the villager's profession) stays off it.
+		local acquire = def.acquire_job_site
+		if acquire then
+			def.acquire_job_site = function(self, ...)
+				if mineclonia_claims.holds_own_job(self) then return false end
+				return acquire(self, ...)
+			end
+		end
 		-- The copies stay off the save (mineclonia_claims.lua).
 		local save = def.get_staticdata
 		def.get_staticdata = function(self)

@@ -144,6 +144,34 @@ local function construct(lo, hi)
 	end
 end
 
+-- Mineclonia's villagers find job blocks and beds through search caches (mcl_util
+-- spatialindex.lua) that read each 16-node section once and hear of later nodes only through
+-- on_placenode, which place_schematic does not fire: a smoker we place in a section already
+-- read stays unseen until the server restarts (thinkpad world, 2026-11-30: no butcher took
+-- ours). So those caches' own on_placenode handlers are told, and only they: the rest (the
+-- creative inventory, awards) want a player.
+local cache_handlers
+local function notify_caches(lo, hi)
+	if not cache_handlers then
+		cache_handlers = {}
+		for _, handler in ipairs(core.registered_on_placenodes or {}) do
+			local info = debug.getinfo(handler, "S")
+			if info and info.source and info.source:find("spatialindex.lua", 1, true) then
+				cache_handlers[#cache_handlers + 1] = handler
+			end
+		end
+	end
+	if #cache_handlers == 0 then return 0 end
+	local names = {"group:bed_bottom"}
+	for _, name in ipairs(rawget(_G, "mobs_mc") and mobs_mc.jobsites or {}) do names[#names + 1] = name end
+	local found = core.find_nodes_in_area(lo, hi, names)
+	for _, pos in ipairs(found) do
+		local node = core.get_node(pos)
+		for _, handler in ipairs(cache_handlers) do handler(pos, node, nil, {name = "air"}, ItemStack(""), nil) end
+	end
+	return #found
+end
+
 local function lay_path(area, steps, entrance, floor)
 	local laid = 0
 	local function pave(x, y, z)
@@ -240,6 +268,7 @@ local function place_all(index, entry, minp, maxp, opts)
 			local file = core.get_modpath("living_villages") .. "/schematics/" .. building.file .. ".mts"
 			core.place_schematic(origin, file, tostring(rotation), nil, true)
 			construct(origin, {x = hi.x, y = floor + building.size.y, z = hi.z})
+			notify_caches(origin, {x = hi.x, y = floor + building.size.y, z = hi.z})
 			local entrance, steps = site.entrance, site.steps
 			local laid = lay_path(area, steps or {}, entrance, floor)
 			taken[#taken + 1] = {minp = {x = lo.x, z = lo.z}, maxp = {x = hi.x, z = hi.z}}
