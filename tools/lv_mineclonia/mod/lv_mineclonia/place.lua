@@ -21,6 +21,7 @@ local function log(...)
 end
 
 local placed, errors = {}, {}
+local reloaded -- the keeper saved and made again before the end: {i, id}
 core.register_on_mods_loaded(function()
 	local core_log = core.log
 	core.log = function(level, message, ...)
@@ -39,6 +40,7 @@ core.register_on_mods_loaded(function()
 end)
 
 local houses, villagers = {}, {}
+
 local function set(x, y, z, name) core.set_node(vector.new(x, y, z), {name = name}) end
 
 -- A house: cobble walls and roof round x0..x1, z0..z1, a doorway on its side toward the
@@ -173,6 +175,13 @@ local function finish()
 		if state == "gone" then gone = gone + 1 end
 		if under and state ~= "gone" then state = state .. " under one of ours" end
 		if state ~= "gone" and state ~= "standing" then
+			-- What was round it, in case a mob (a creeper on the flat world) did it.
+			local near = {}
+			for _, o in ipairs(core.get_objects_inside_radius(vector.add(h.minp, 4), 16)) do
+				local e = o:get_luaentity()
+				if e and e.name then near[#near + 1] = e.name end
+			end
+			log("house %d: near it %s", i, table.concat(near, ", "))
 			failures[#failures + 1] = "house " .. i .. " at " .. core.pos_to_string(h.minp) .. " " .. state
 		end
 	end
@@ -190,6 +199,33 @@ local function finish()
 			failures[#failures + 1] = "v" .. i .. "'s bed at " .. core.pos_to_string(e._home) .. " is gone"
 		end
 	end
+	-- Staffed: Mineclonia's job search finds the smoker we placed (its search cache told,
+	-- mineclonia_buildings.lua), and keeper.lua gives the jukebox to an unemployed villager.
+	local function find(name, at)
+		if not at then return nil end
+		local fx, fz = layout.footprint(layout.BUILDINGS[name].size, at.rotation)
+		return core.find_nodes_in_area(at.pos, vector.new(at.pos.x + fx - 1, at.pos.y + 6, at.pos.z + fz - 1),
+			{name == "tavern" and "mcl_jukebox:jukebox" or "mcl_smoker:smoker"})[1]
+	end
+	local smoker, jukebox = find("butcher", butcher), find("tavern", tavern)
+	local butcher_at, keeper_at
+	for i, object in ipairs(villagers) do
+		local e = object:get_luaentity()
+		if e and smoker and e._job_site and vector.equals(e._job_site, smoker) then butcher_at = i end
+		if e and jukebox and e._villages_keeper and e._jobsite and vector.equals(e._jobsite, jukebox) then keeper_at = i end
+	end
+	log("smoker %s taken by %s; jukebox %s kept by %s", smoker and core.pos_to_string(smoker) or "-",
+		butcher_at and ("v" .. butcher_at) or "nobody", jukebox and core.pos_to_string(jukebox) or "-",
+		keeper_at and ("v" .. keeper_at) or "nobody")
+	if butcher and not butcher_at then failures[#failures + 1] = "nobody took the butcher's smoker" end
+	if tavern and not keeper_at then failures[#failures + 1] = "nobody keeps the tavern's jukebox" end
+	if not reloaded then
+		failures[#failures + 1] = "no keeper to reload"
+	else
+		local e = villagers[reloaded.i]:get_luaentity()
+		if not e or e._id ~= reloaded.id then failures[#failures + 1] = "the reloaded keeper lost its _id" end
+		if keeper_at ~= reloaded.i then failures[#failures + 1] = "the reloaded keeper lost its jukebox" end
+	end
 	for _, message in ipairs(errors) do failures[#failures + 1] = "error: " .. message:sub(1, 120) end
 	log(#failures == 0 and "PASS" or "FAIL " .. table.concat(failures, "; "))
 	out:close()
@@ -200,12 +236,18 @@ local clock, phase, next_report = 0, "load", 0
 core.register_globalstep(function(dtime)
 	clock = clock + dtime
 	if phase == "load" then
+		-- Every block generated before building: one generated later overwrites what was set
+		-- in it (a far house came out partly built, 2 runs of 6).
 		for x = -64, 48, 16 do for z = -64, 48, 16 do
 			core.forceload_block(vector.new(x, G, z), true)
 		end end
-		if clock < 5 or not core.get_node_or_nil(vector.new(40, G, 40)) or not core.get_node_or_nil(vector.new(-40, G, -40)) then
-			return
-		end
+		phase = "emerging"
+		core.emerge_area(vector.new(-64, G - 16, -64), vector.new(63, G + 31, 63), function(_, _, remaining)
+			if remaining == 0 then phase = "emerged" end
+		end)
+		return
+	end
+	if phase == "emerged" and clock >= 5 then
 		build()
 		phase = "run"
 		return
@@ -218,6 +260,22 @@ core.register_globalstep(function(dtime)
 			if e then
 				log("%4.0f v%d %s bell %s home %s", clock, i, core.pos_to_string(vector.round(object:get_pos())),
 					e._bell and core.pos_to_string(e._bell) or "-", e._home and core.pos_to_string(e._home) or "-")
+			end
+		end
+	end
+	-- The keeper saved and made again, as a restart does: it must come back with its _id and
+	-- its jukebox (mineclonia_claims.lua), not as a butcher Mineclonia sends to the smoker.
+	if not reloaded and clock >= RUN - 40 then
+		for i, object in ipairs(villagers) do
+			local e = object:get_luaentity()
+			if e and e._villages_keeper and e._jobsite then
+				reloaded = {i = i, id = e._id}
+				local pos, data = object:get_pos(), e:get_staticdata()
+				e.relinquish_pois = function() end
+				object:remove()
+				villagers[i] = core.add_entity(pos, "mobs_mc:villager", data)
+				log("%4.0f reloaded the keeper v%d", clock, i)
+				break
 			end
 		end
 	end

@@ -30,6 +30,8 @@ local music = dofile(core.get_modpath("living_villages") .. "/music.lua")
 local stock = dofile(core.get_modpath("living_villages") .. "/farm_stock.lua")
 local food = dofile(core.get_modpath("living_villages") .. "/food.lua")
 local duty = dofile(core.get_modpath("living_villages") .. "/tavern_duty.lua")
+local game = dofile(core.get_modpath("living_villages") .. "/game.lua")
+local claims = dofile(core.get_modpath("living_villages") .. "/mineclonia_claims.lua")
 local S = core.get_translator and core.get_translator("living_villages") or function(message) return message end
 local JUKEBOX = "mcl_jukebox:jukebox"
 local BASE_PROFESSION = "butcher"
@@ -130,7 +132,9 @@ end
 local function wants_jukebox(self)
 	if self.child or not self._id or self._jobsite or self._villages_farm_seek
 		or self._villages_left_unemployed then return false end
-	return self._profession == "unemployed" or self._villages_keeper == true
+	-- Mineclonia leaves an unemployed villager's profession nil.
+	return self._profession == "unemployed" or (game.mineclonia and self._profession == nil)
+		or self._villages_keeper == true
 end
 
 local function employ(self, pos)
@@ -145,7 +149,9 @@ local function employ(self, pos)
 	duty.note(self, pos)
 	if not self._villages_keeper then
 		self._profession = BASE_PROFESSION
-		self._trades = keeper_trades()
+		-- Our trade list is VoxeLibre's shape; Mineclonia's code reads its own trade objects
+		-- from `_trades` (mineclonia_claims.lua), so there the keeper keeps Mineclonia's.
+		if not game.mineclonia then self._trades = keeper_trades() end
 		self._max_trade_tier = self._max_trade_tier or 1
 		self._villages_keeper = true
 	end
@@ -189,6 +195,10 @@ local function take_over(self, pos)
 	-- can fail halfway: once the old job is released, employ() must succeed.
 	if not is_jukebox(pos) or not unclaimed(pos) or has_traded(self) then return false end
 	local previous = self._jobsite
+	-- On Mineclonia the old job goes through Mineclonia, or its `_job_site` would be copied
+	-- back over the jukebox (mineclonia_claims.sync) and leave the jukebox to the next one
+	-- (thinkpad world: a cleric and another villager both became its keeper in one second).
+	if game.mineclonia and self._job_site then claims.release(self, "jobsite", "keeper") end
 	if previous and core.get_meta(previous):get_string("villager") == self._id then
 		core.get_meta(previous):set_string("villager", "")
 	end
@@ -196,7 +206,11 @@ local function take_over(self, pos)
 	-- What the old job carried is the village's, not lost with the job.
 	stock.drop_all(self, self.object and self.object:get_pos())
 	for _, field in ipairs(OLD_JOB_FIELDS) do self[field] = nil end
-	self._jobsite, self._profession, self._trades = nil, "unemployed", nil
+	if game.mineclonia then
+		self._jobsite, self._profession, self._trades = nil, nil, {}
+	else
+		self._jobsite, self._profession, self._trades = nil, "unemployed", nil
+	end
 	employ(self, pos)
 	core.log("action", string.format("[living_villages] villager %s left %s%s to keep the tavern",
 		tostring(self._id), tostring(profession), previous and (" at " .. pos_string(previous)) or ""))
@@ -277,7 +291,11 @@ local function resign_if_absent(self)
 		end
 		self._villages_farm_pouch = nil
 	end
-	self._jobsite, self._profession, self._trades = nil, "unemployed", nil
+	if game.mineclonia then
+		self._jobsite, self._profession, self._trades = nil, nil, {}
+	else
+		self._jobsite, self._profession, self._trades = nil, "unemployed", nil
+	end
 	self._villages_keeper, self._villages_keeper_staffed = nil, nil
 	core.log("action", string.format("[living_villages] villager %s missed %d dinners at the tavern at %s and is no longer its keeper",
 		tostring(self._id), duty.MISSED_LIMIT, pos_string(jukebox)))
