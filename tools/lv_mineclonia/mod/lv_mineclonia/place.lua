@@ -21,6 +21,7 @@ local function log(...)
 end
 
 local placed, errors = {}, {}
+local reloaded -- the keeper saved and made again before the end: {i, id}
 core.register_on_mods_loaded(function()
 	local core_log = core.log
 	core.log = function(level, message, ...)
@@ -218,6 +219,13 @@ local function finish()
 		keeper_at and ("v" .. keeper_at) or "nobody")
 	if butcher and not butcher_at then failures[#failures + 1] = "nobody took the butcher's smoker" end
 	if tavern and not keeper_at then failures[#failures + 1] = "nobody keeps the tavern's jukebox" end
+	if not reloaded then
+		failures[#failures + 1] = "no keeper to reload"
+	else
+		local e = villagers[reloaded.i]:get_luaentity()
+		if not e or e._id ~= reloaded.id then failures[#failures + 1] = "the reloaded keeper lost its _id" end
+		if keeper_at ~= reloaded.i then failures[#failures + 1] = "the reloaded keeper lost its jukebox" end
+	end
 	for _, message in ipairs(errors) do failures[#failures + 1] = "error: " .. message:sub(1, 120) end
 	log(#failures == 0 and "PASS" or "FAIL " .. table.concat(failures, "; "))
 	out:close()
@@ -252,6 +260,22 @@ core.register_globalstep(function(dtime)
 			if e then
 				log("%4.0f v%d %s bell %s home %s", clock, i, core.pos_to_string(vector.round(object:get_pos())),
 					e._bell and core.pos_to_string(e._bell) or "-", e._home and core.pos_to_string(e._home) or "-")
+			end
+		end
+	end
+	-- The keeper saved and made again, as a restart does: it must come back with its _id and
+	-- its jukebox (mineclonia_claims.lua), not as a butcher Mineclonia sends to the smoker.
+	if not reloaded and clock >= RUN - 40 then
+		for i, object in ipairs(villagers) do
+			local e = object:get_luaentity()
+			if e and e._villages_keeper and e._jobsite then
+				reloaded = {i = i, id = e._id}
+				local pos, data = object:get_pos(), e:get_staticdata()
+				e.relinquish_pois = function() end
+				object:remove()
+				villagers[i] = core.add_entity(pos, "mobs_mc:villager", data)
+				log("%4.0f reloaded the keeper v%d", clock, i)
+				break
 			end
 		end
 	end

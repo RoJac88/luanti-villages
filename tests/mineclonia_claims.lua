@@ -118,4 +118,29 @@ do
 	assert(type(saved.trades) == "table")
 end
 
+-- A job block of one of our roles is saved under our name and put back on activation; a
+-- Mineclonia job block is Mineclonia's to save.
+do
+	local keeper = {_id = "k2", _jobsite = jukebox}
+	local saved
+	claims.without_copies(keeper, function(self) saved = {jobsite = self._jobsite, own = self._villages_own_job} end)
+	assert(saved.jobsite == nil and saved.own and saved.own.x == 9)
+	assert(keeper._villages_own_job == nil and keeper._jobsite == jukebox, "the live villager unchanged")
+	local loaded = {_id = "k2", _villages_own_job = saved.own}
+	claims.activate(loaded)
+	assert(loaded._jobsite and loaded._jobsite.x == 9 and loaded._villages_own_job == nil)
+	assert(claims.holds_own_job(loaded), "Mineclonia's job search stays off it after a restart")
+	local smith = {_id = "s2", _job_site = job, _jobsite = job}
+	claims.without_copies(smith, function(self) saved = {own = self._villages_own_job} end)
+	assert(saved.own == nil)
+end
+
+-- Activated with its jukebox in a block not loaded: the jukebox is kept, not cleared.
+do
+	local far = {x = 900, y = 0, z = 0}
+	local loaded = {_id = "k3", _villages_own_job = far}
+	claims.activate(loaded)
+	assert(loaded._jobsite and loaded._jobsite.x == 900, "kept while its node is not loaded")
+end
+
 print("mineclonia_claims: ok")
