@@ -318,7 +318,8 @@ end
 
 -- Mirrors mobs_mc/villager.lua's update_max_tradenum: the trades up to the tier.
 local function update_max_tradenum(self)
-	local trades = self._trades and core.deserialize and core.deserialize(self._trades)
+	local trades = self._trades
+	if type(trades) == "string" then trades = core.deserialize and core.deserialize(trades) end
 	if type(trades) ~= "table" then return end
 	for i, trade in ipairs(trades) do
 		if trade.tier > self._max_trade_tier then
@@ -339,6 +340,19 @@ local function set_badge(self, from, to)
 	self.object:set_properties({textures = {texture:sub(1, first - 1) .. "^" .. BADGES[to] .. texture:sub(last + 1)}})
 end
 
+-- Whether this is a Mineclonia villager, which keeps its tier in `_tier` and rises with
+-- level_up.
+local function mineclonia_tier(self)
+	return type(self._tier) == "number" and type(self.level_up) == "function"
+end
+
+-- Whether Mineclonia has trades for the profession: level_up adds that tier's trades, and
+-- asserts for one it lacks (mineclonia_professions.lua).
+local function known_to_mineclonia(profession)
+	return profession ~= nil and mobs_mc ~= nil and mobs_mc.villager_trades ~= nil
+		and mobs_mc.villager_trades[profession] ~= nil
+end
+
 -- Counts today toward the next tier, and goes up one when the days are in.
 function M.count_supply(self)
 	local tier = self._max_trade_tier or 1
@@ -351,8 +365,15 @@ function M.count_supply(self)
 	if record.days < M.tier_supply_days() then return false end
 	self._max_trade_tier = tier + 1
 	self._villages_tier_supply = nil
-	update_max_tradenum(self)
-	set_badge(self, tier, tier + 1)
+	if mineclonia_tier(self) then
+		-- Mineclonia's own tier rise: `_tier`, that tier's trades and the badge. Its
+		-- `_trades` is a table of its trade objects, never VoxeLibre's string (thinkpad
+		-- world, 2026-12-01: deserializing it stopped the server as a butcher rose).
+		if self._tier < tier + 1 and known_to_mineclonia(self._profession) then self:level_up() end
+	else
+		update_max_tradenum(self)
+		set_badge(self, tier, tier + 1)
+	end
 	core.log("action", string.format("[living_villages] production: villager %s (%s) rose to tier %d on village supply",
 		short_id(self), trade_name(self), tier + 1))
 	return true

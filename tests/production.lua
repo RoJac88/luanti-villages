@@ -367,6 +367,29 @@ production.make(tier_smith, shovel)
 assert(tier_smith._max_trade_tier == 2 and tier_smith._max_tradenum == 3, "up a tier, and its trades with it")
 assert(texture == "mobs_mc_villager_toolsmith.png^mobs_mc_iron.png", texture)
 assert(tier_smith._villages_tier_supply == nil and logs[#logs]:find("rose to tier 2"))
+-- On Mineclonia: `_trades` is a table of its trade objects, which core.deserialize refuses,
+-- and the tier rises through its own level_up; one with a profession it lacks rises in
+-- ours only.
+minetest.deserialize = function(v) assert(type(v) == "string", "deserialize called with " .. type(v)) return nil end
+mobs_mc = {villager_trades = {butcher = {}}}
+local function mineclonia_villager(profession)
+	local v = smith({_id = "mcla" .. profession, _profession = profession, _max_trade_tier = 1, _tier = 1,
+		_trades = {{tier = 1}}, _villages_tier_supply = {tier = 1, days = 2, day = day - 1}})
+	v.level_up = function(self) self._tier = self._tier + 1 self.leveled = (self.leveled or 0) + 1 end
+	return v
+end
+local mcla_butcher = mineclonia_villager("butcher")
+assert(production.count_supply(mcla_butcher), "rises")
+assert(mcla_butcher._max_trade_tier == 2 and mcla_butcher._tier == 2 and mcla_butcher.leveled == 1, "through level_up")
+local mcla_builder = mineclonia_villager("builder")
+assert(production.count_supply(mcla_builder) and mcla_builder._max_trade_tier == 2)
+assert(mcla_builder._tier == 1 and mcla_builder.leveled == nil, "no level_up for a profession Mineclonia lacks")
+-- Already at the tier on Mineclonia's side (a player's trades): no second rise.
+local ahead = mineclonia_villager("butcher")
+ahead._tier = 2
+assert(production.count_supply(ahead) and ahead._tier == 2 and ahead.leveled == nil)
+mobs_mc = nil
+minetest.deserialize = function(v) return v end
 -- From the stash it does not count: what a player left there is not village supply.
 local stash_smith = smith({_id = "stash", _max_trade_tier = 1})
 assert(not production.supplied(stash_smith, shovel))
