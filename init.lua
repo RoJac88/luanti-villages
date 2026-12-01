@@ -388,6 +388,11 @@ core.register_on_mods_loaded(function()
 	-- Mineclonia keeps its nitwits itself.
 	if not game.mineclonia then dofile(core.get_modpath("living_villages") .. "/nitwit.lua")(def) end
 	mark("nitwit")
+	-- Mineclonia's own methods never see a profession it lacks (ours, or "unemployed"). First,
+	-- so only its code is wrapped: on_activate is its mob_activate.
+	if game.mineclonia then
+		dofile(core.get_modpath("living_villages") .. "/mineclonia_professions.lua").install(def)
+	end
 
 	local original_box = table.copy(def.initial_properties.collisionbox)
 	-- A villager on carpet stands 1/16 node higher. The vanilla 1.94 top
