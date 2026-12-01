@@ -320,6 +320,7 @@ now = now + supply.CHECK_SECONDS
 supply.step(kate, now)
 assert(trip)
 trip = nil
+pos = {x = farm_chest.x + 10, y = farm_chest.y, z = farm_chest.z}
 supply.step(kate, now + 1)
 assert(not trip and not kate._villages_supply_target, "gave the trip up")
 supply.step(kate, now + supply.CHECK_SECONDS + 1)
@@ -332,6 +333,33 @@ kate._villages_supply_next = nil
 supply.step(kate, now)
 assert(trip, "tries again")
 trip, kate._villages_supply_target = nil, nil
+
+-- A walk that ends without arriving but within reach of the chest (Mineclonia arrives only
+-- within 0.8 of the final cell): it fetches from there.
+do
+	local function copy(t) local c = {} for k, v in pairs(t or {}) do c[k] = v end return c end
+	local saved_pantry, saved_farm = copy(inventories[key(pantry_chest)]), copy(inventories[key(farm_chest)])
+	local saved_pouch, saved_now, saved_pos = copy(kate._villages_farm_pouch), now, pos
+	inventories[key(pantry_chest)] = {["mcl_core:emerald"] = math.ceil(14 * LOAF)}
+	inventories[key(farm_chest)]["mcl_farming:bread"] = 6
+	kate._villages_farm_pouch = {}
+	now = now + supply.SKIP_SECONDS + supply.CHECK_SECONDS
+	kate._villages_supply_next = nil
+	supply.step(kate, now)
+	assert(trip and vector.equals(trip.target, farm_chest))
+	trip = nil
+	pos = {x = farm_chest.x + 2, y = farm_chest.y, z = farm_chest.z + 1}
+	supply.step(kate, now + 1)
+	assert(not kate._villages_supply_target and (kate._villages_farm_pouch["mcl_farming:bread"] or 0) == 6, "fetched from 2.2 away")
+	assert(logs[#logs - 1]:find("near enough") or logs[#logs]:find("near enough") or logs[#logs - 2]:find("near enough"))
+	-- Carrying it, the next step takes it to the jukebox.
+	supply.step(kate, now + supply.CHECK_SECONDS + 2)
+	assert(trip and vector.equals(trip.target, jukebox), "delivers")
+	arrive_at(jukebox)
+	trip, kate._villages_supply_target, kate._villages_supply_next = nil, nil, nil
+	kate._villages_farm_pouch, now, pos = saved_pouch, saved_now, saved_pos
+	inventories[key(pantry_chest)], inventories[key(farm_chest)] = saved_pantry, saved_farm
+end
 
 -- Busy walking or planning: nothing.
 kate._villages_supply_next = nil
