@@ -457,10 +457,16 @@ local function pass_over(self, target, now)
 	unreachable[self][spot(target)] = now + SKIP_SECONDS
 end
 
+-- The errand for the walk under way, by keeper: {target, arrive}. Not saved; a keeper
+-- reloaded mid-walk starts its errand again.
+local errands = setmetatable({}, {__mode = "k"})
+
 local function go(self, target, now, arrive)
 	self._villages_supply_target = vector.new(target)
+	errands[self] = {target = vector.new(target), arrive = arrive}
 	local started = self:gopath(target, function(entity)
 		entity._villages_supply_target = nil
+		errands[entity] = nil
 		local pos = entity.object:get_pos()
 		if pos and vector.distance(pos, target) <= REACH then
 			arrive(entity)
@@ -523,8 +529,22 @@ end
 
 local function supply(self, jukebox, now)
 	if self._villages_supply_target then
-		-- The walk ended without arriving: try again later.
 		local route, pos = self._villages_goto_route, self.object:get_pos()
+		-- The walk ended without arriving, but near enough to reach: do the errand from
+		-- here. On Mineclonia a walk arrives only within 0.8 of its final cell, and the
+		-- keeper stopped 1.5 and 2.5 from the farm chests and passed both over, every
+		-- trip, while its pantry stood empty (thinkpad world, 2026-12-01).
+		local errand = errands[self]
+		errands[self] = nil
+		if errand and pos and vector.equals(errand.target, self._villages_supply_target)
+			and vector.distance(pos, errand.target) <= REACH then
+			self._villages_supply_target = nil
+			core.log("action", string.format("[living_villages] keeper %s stopped %.1f from %s, near enough",
+				tostring(self._id):sub(1, 6), vector.distance(pos, errand.target), core.pos_to_string(errand.target)))
+			errand.arrive(self)
+			return
+		end
+		-- Too far: try again later.
 		core.log("action", string.format("[living_villages] keeper %s gave up walking to %s (%s away, state %s, route %s)",
 			tostring(self._id):sub(1, 6), core.pos_to_string(self._villages_supply_target),
 			pos and string.format("%.1f", vector.distance(pos, self._villages_supply_target)) or "?", tostring(self.state),
