@@ -792,11 +792,41 @@ function M.activity_override(villager, stage)
 	return nil
 end
 
+-- A villager no longer at a job that uses the work pouch (the farmer, the Builder, the
+-- keeper) takes what is left in it into its belongings, to eat and to sell. The keeper's
+-- resignation does so itself (keeper.lua); Mineclonia takes a job away on its own: when a
+-- villager's walk to its job block fails, and one that never traded with a player loses its
+-- profession too. On the thinkpad world (2026-12-01) farmer a2307f lost its composter so
+-- and starved carrying 12 loaves, 34 potatoes and 76 wheat in its pouch. Returns true if
+-- it moved anything.
+function M.settle_pouch(self)
+	local pouch = self._villages_farm_pouch
+	if not pouch or self.child or self._profession == "farmer" or self._villages_builder
+		or self._villages_keeper then
+		return false
+	end
+	self._villages_farm_pouch = nil
+	self._villages_belongings = self._villages_belongings or {}
+	local parts = {}
+	for name, count in pairs(pouch) do
+		if count > 0 then
+			self._villages_belongings[name] = (self._villages_belongings[name] or 0) + count
+			parts[#parts + 1] = count .. " " .. name
+		end
+	end
+	if #parts == 0 then return false end
+	table.sort(parts)
+	core.log("action", string.format("[living_villages] villager %s, no longer at a pouch job (%s), took its pouch into its belongings: %s",
+		tostring(self._id):sub(1, 6), tostring(self._profession), table.concat(parts, ", ")))
+	return true
+end
+
 function M.install(def)
 	local original_custom = def.do_custom
 	local original_die = def.on_die
 
 	def.do_custom = function(self, dtime)
+		M.settle_pouch(self)
 		local result = original_custom(self, dtime)
 		if result == false then return result end
 		if not common.is_work_time(self) or not valid_farmer(self) or self.following or is_trading(self) then

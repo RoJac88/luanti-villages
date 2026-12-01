@@ -715,4 +715,20 @@ assert(farmer_module.status(farmer) == "off work")
 world.meta(job).fields.villager = "someone-else"
 assert(farmer_module.status(farmer) == "no claimed composter")
 
+-- A villager no longer at a pouch job takes the pouch into its belongings (Mineclonia takes a
+-- job away on its own); a farmer, the Builder and the keeper keep theirs.
+setup({_villages_farm_pouch = {["mcl_farming:bread"] = 12, ["mcl_farming:wheat_item"] = 76}})
+assert(not farmer_module.settle_pouch(farmer), "a farmer keeps its pouch")
+farmer._profession = nil
+farmer._villages_belongings = {["mcl_farming:bread"] = 1}
+def.do_custom(farmer, 1)
+assert(farmer._villages_farm_pouch == nil, "emptied")
+assert(farmer._villages_belongings["mcl_farming:bread"] == 13 and farmer._villages_belongings["mcl_farming:wheat_item"] == 76)
+assert(not farmer_module.settle_pouch(farmer), "nothing left")
+for _, fields in ipairs({{_profession = "mason", _villages_builder = true}, {_profession = "butcher", _villages_keeper = true},
+	{_profession = "nitwit", child = true}}) do
+	fields._villages_farm_pouch = {["mcl_core:emerald"] = 5}
+	assert(not farmer_module.settle_pouch(fields) and fields._villages_farm_pouch["mcl_core:emerald"] == 5)
+end
+
 print("farmer.lua: ok")
