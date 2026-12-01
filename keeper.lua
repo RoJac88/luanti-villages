@@ -149,7 +149,9 @@ local function employ(self, pos)
 	duty.note(self, pos)
 	if not self._villages_keeper then
 		self._profession = BASE_PROFESSION
-		self._trades = keeper_trades()
+		-- Our trade list is VoxeLibre's shape; Mineclonia's code reads its own trade objects
+		-- from `_trades` (mineclonia_claims.lua), so there the keeper keeps Mineclonia's.
+		if not game.mineclonia then self._trades = keeper_trades() end
 		self._max_trade_tier = self._max_trade_tier or 1
 		self._villages_keeper = true
 	end
@@ -204,7 +206,11 @@ local function take_over(self, pos)
 	-- What the old job carried is the village's, not lost with the job.
 	stock.drop_all(self, self.object and self.object:get_pos())
 	for _, field in ipairs(OLD_JOB_FIELDS) do self[field] = nil end
-	self._jobsite, self._profession, self._trades = nil, "unemployed", nil
+	if game.mineclonia then
+		self._jobsite, self._profession, self._trades = nil, nil, {}
+	else
+		self._jobsite, self._profession, self._trades = nil, "unemployed", nil
+	end
 	employ(self, pos)
 	core.log("action", string.format("[living_villages] villager %s left %s%s to keep the tavern",
 		tostring(self._id), tostring(profession), previous and (" at " .. pos_string(previous)) or ""))
@@ -285,7 +291,11 @@ local function resign_if_absent(self)
 		end
 		self._villages_farm_pouch = nil
 	end
-	self._jobsite, self._profession, self._trades = nil, "unemployed", nil
+	if game.mineclonia then
+		self._jobsite, self._profession, self._trades = nil, nil, {}
+	else
+		self._jobsite, self._profession, self._trades = nil, "unemployed", nil
+	end
 	self._villages_keeper, self._villages_keeper_staffed = nil, nil
 	core.log("action", string.format("[living_villages] villager %s missed %d dinners at the tavern at %s and is no longer its keeper",
 		tostring(self._id), duty.MISSED_LIMIT, pos_string(jukebox)))

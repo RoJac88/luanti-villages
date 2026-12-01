@@ -91,4 +91,31 @@ assert(fresh._bed == nil)
 assert(claims.holds_own_job({_jobsite = jukebox}))
 assert(not claims.holds_own_job({_jobsite = job, _job_site = job}))
 assert(not claims.holds_own_job({}))
+-- Mineclonia's upgrade test also fires on VoxeLibre-shaped trades, the trade tier and
+-- "unemployed": the save carries none of them as Mineclonia reads them, activation puts the
+-- tier back, and the trades are left behind (Mineclonia's own empty list on load).
+do
+	local keeper = {_id = "k1", _profession = "unemployed", _trades = "return {}", _max_trade_tier = 2,
+		_trading_players = {p = true}}
+	local saved
+	claims.without_copies(keeper, function(self)
+		saved = {}
+		for k, v in pairs(self) do saved[k] = v end
+		return "x"
+	end)
+	assert(saved._trades == nil and saved._max_trade_tier == nil and saved._profession == nil
+		and saved._trading_players == nil, "nothing Mineclonia takes for an old villager")
+	assert(saved._villages_trade_tier == 2)
+	assert(keeper._trades == "return {}" and keeper._max_trade_tier == 2 and keeper._profession == "unemployed"
+		and keeper._villages_trade_tier == nil, "the live villager unchanged")
+	-- Loaded back: activation restores the tier.
+	local loaded = {_id = "k1", _villages_trade_tier = 2}
+	claims.activate(loaded)
+	assert(loaded._max_trade_tier == 2 and loaded._villages_trade_tier == nil)
+	-- Mineclonia's own trade list (a table) is saved as it is.
+	local smith = {_id = "s1", _profession = "armorer", _trades = {{}}}
+	claims.without_copies(smith, function(self) saved = {trades = self._trades} end)
+	assert(type(saved.trades) == "table")
+end
+
 print("mineclonia_claims: ok")

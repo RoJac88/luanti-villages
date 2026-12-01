@@ -321,7 +321,9 @@ end
 -- is not running through do_work (villager.lua:1301), the only place vanilla
 -- calls it from.
 local function restock_trades(self)
-	if not self._trades or not core.deserialize or not core.serialize then return end
+	-- VoxeLibre's trade list is a serialized string; Mineclonia's (a table of its own trade
+	-- objects, which it restocks itself) is left alone.
+	if type(self._trades) ~= "string" or not core.deserialize or not core.serialize then return end
 	local trades = core.deserialize(self._trades)
 	if type(trades) ~= "table" then return end
 	local max_tier = self._max_trade_tier or 1

@@ -15,7 +15,16 @@
 -- None of the copies may be saved: Mineclonia's post_load_staticdata takes a villager
 -- saved with `_bed`, `_jobsite`, or `state` and `_bell` for an old VoxeLibre one and
 -- "upgrades" it, wiping `_id` and converting its trades. `without_copies` runs the save
--- with them taken off.
+-- with them taken off. The same test also fires on fields this mod keeps the VoxeLibre way:
+-- `_trades` as a serialized string (any non-table), `_max_trade_tier`, `_trading_players`,
+-- `_locked_trades` and the profession "unemployed" (thinkpad world, 2026-11-30: the keeper,
+-- given VoxeLibre-shaped trades by keeper.lua, came back from a restart with a new `_id`
+-- and no jukebox). So the save carries the tier under a name of ours (`SAVED_AS`), which
+-- `activate` puts back; "unemployed" is saved as Mineclonia's nil; and a trade list that is
+-- not Mineclonia's (a table of its trade objects) is not saved at all, so the villager loads
+-- with Mineclonia's empty one. It could not be put back: Mineclonia's restock runs pairs()
+-- over `_trades` and reads its own fields from each, and a string there stops the server
+-- (headless, a farmer at its composter). Our trades on Mineclonia are a later step.
 local core = minetest
 local M = {}
 
@@ -23,7 +32,9 @@ local M = {}
 local MARK_SECONDS = 5
 
 -- Fields the save must not carry (see above).
-M.UNSAVED = {"_bed", "_jobsite", "state"}
+M.UNSAVED = {"_bed", "_jobsite", "state", "_trading_players", "_locked_trades"}
+-- Fields saved under another name, and restored on activation (see above).
+M.SAVED_AS = {_max_trade_tier = "_villages_trade_tier"}
 
 -- Like VoxeLibre's mcl_util.gen_uuid: 32 hex digits from a generator seeded by the
 -- clock, so ids made after a restart don't repeat earlier ones (math.random is not
@@ -96,6 +107,9 @@ function M.sync(self, now)
 end
 
 function M.activate(self)
+	for field, saved in pairs(M.SAVED_AS) do
+		if rawget(self, saved) ~= nil then self[field], self[saved] = self[saved], nil end
+	end
 	if not self._id then self._id = M.new_id() end
 	self._villages_marked_at = nil
 	M.sync(self)
@@ -125,7 +139,22 @@ end
 function M.without_copies(self, save)
 	local kept = {}
 	for i, field in ipairs(M.UNSAVED) do kept[i], self[field] = self[field], nil end
+	local renamed = {}
+	for field, saved in pairs(M.SAVED_AS) do
+		local value = rawget(self, field)
+		if value ~= nil then
+			renamed[field] = value
+			self[field], self[saved] = nil, value
+		end
+	end
+	local trades = rawget(self, "_trades")
+	if trades ~= nil and type(trades) ~= "table" then self._trades = nil else trades = nil end
+	local unemployed = self._profession == "unemployed"
+	if unemployed then self._profession = nil end
 	local data = save(self)
+	if unemployed then self._profession = "unemployed" end
+	if trades ~= nil then self._trades = trades end
+	for field, value in pairs(renamed) do self[field], self[M.SAVED_AS[field]] = value, nil end
 	for i, field in ipairs(M.UNSAVED) do self[field] = kept[i] end
 	return data
 end

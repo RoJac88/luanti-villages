@@ -181,8 +181,29 @@ local function reload_step()
 	if a._profession ~= before.profession then problems[#problems + 1] = "profession " .. tostring(a._profession) end
 	if not same(a._home, before.home) then problems[#problems + 1] = "home " .. where(a._home) end
 	if trades ~= before.trades then problems[#problems + 1] = "trades " .. before.trades .. " became " .. trades end
+	-- v3 with what this mod keeps the VoxeLibre way (keeper.lua's trades, production.lua's
+	-- tier), which Mineclonia's load once took for an old villager and wiped the _id of.
+	local third = villagers[3] and villagers[3]:get_luaentity()
+	if third then
+		third._trades, third._max_trade_tier = core.serialize({{tier = 1}}), 2
+		local id3, pos3, data3 = third._id, villagers[3]:get_pos(), third:get_staticdata()
+		third.relinquish_pois = function() end
+		villagers[3]:remove()
+		local again3 = core.add_entity(pos3, "mobs_mc:villager", data3)
+		local b = again3 and again3:get_luaentity()
+		if not b then
+			problems[#problems + 1] = "v3 not made again"
+		else
+			villagers[3], last[3] = again3, again3:get_pos()
+			if b._id ~= id3 then problems[#problems + 1] = "v3 (VoxeLibre trades) _id " .. tostring(id3) .. " became " .. tostring(b._id) end
+			-- The tier comes back; the VoxeLibre trades do not (Mineclonia's own empty list).
+			if type(b._trades) ~= "table" or b._max_trade_tier ~= 2 then
+				problems[#problems + 1] = "v3 trades " .. type(b._trades) .. " tier " .. tostring(b._max_trade_tier)
+			end
+		end
+	end
 	reload.failed = #problems > 0 and table.concat(problems, ", ") or nil
-	log("%4.0f reload: v2 %s %s", clock, tostring(a._id), reload.failed or "kept its _id, profession, trades and home")
+	log("%4.0f reload: v2 %s %s", clock, tostring(a._id), reload.failed or "kept its _id, profession, trades and home; v3 its _id and tier")
 end
 
 local function verdict()
