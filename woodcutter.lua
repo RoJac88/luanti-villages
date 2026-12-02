@@ -25,6 +25,7 @@
 -- still claimed but no wood is cut, as labour.lua does nothing then.
 local core = minetest
 
+local game = dofile(core.get_modpath("living_villages") .. "/game.lua")
 local BLOCK = "living_villages:chopping_block"
 local PROFESSION = "nitwit"
 local FLAG = "_villages_woodcutter"
@@ -54,7 +55,7 @@ end
 
 -- Who may take one: an adult out of work, as for any job block (job_blocks.eligible).
 local function eligible(self)
-	return not self.child and self._id ~= nil and not self._jobsite and self._profession == "unemployed"
+	return not self.child and self._id ~= nil and not self._jobsite and game.unemployed(self)
 		and not self._villages_left_unemployed
 end
 

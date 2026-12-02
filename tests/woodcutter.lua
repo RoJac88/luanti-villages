@@ -98,4 +98,13 @@ def.do_custom(will, 0.1)
 assert(not will._villages_woodcutter and will._profession == "unemployed" and not will._jobsite)
 assert(logs[#logs]:find("no longer a woodcutter"))
 
+-- On Mineclonia one out of work has no profession at all, and takes a block as well.
+nodes[key(block)], metas[key(block)] = NAME, nil
+assert(not woodcutter.employ({_id = "vx"}, block), "VoxeLibre: no profession is no villager out of work")
+mobs_mc = {villager_base = {}}
+local mineclonia_woodcutter = dofile("woodcutter.lua")
+mobs_mc = nil
+local mc = {_id = "mc"}
+assert(mineclonia_woodcutter.employ(mc, block) and mc._profession == "nitwit" and mc._villages_woodcutter)
+
 print("woodcutter.lua: ok")

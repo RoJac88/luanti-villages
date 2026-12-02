@@ -170,7 +170,7 @@ end
 
 -- A villager a new village left out of work (village_staffing.lua) stays out of it.
 local function eligible(self)
-	return not self.child and self._id ~= nil and not self._jobsite and self._profession == "unemployed"
+	return not self.child and self._id ~= nil and not self._jobsite and game.unemployed(self)
 		and not self._villages_left_unemployed
 end
 
