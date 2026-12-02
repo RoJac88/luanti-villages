@@ -26,18 +26,19 @@ core.register_node("living_villages:pulpit", pulpit)
 
 -- A pulpit placed while it was still in the group may carry a librarian's point of interest
 -- (mcl_villages), which Mineclonia only checks near a player: dropped as the pulpit loads, so
--- the librarian holding it gives it up (its validate_job_sites finds no POI).
+-- the librarian holding it gives it up (its validate_job_sites finds no POI). The same for the
+-- alchemist's stand, once a cleric's (alchemy_stand.lua).
 core.register_lbm({
-	name = "living_villages:pulpit_no_poi",
-	nodenames = {"living_villages:pulpit"},
+	name = "living_villages:own_blocks_no_poi",
+	nodenames = {"living_villages:pulpit", "living_villages:alchemy_stand"},
 	run_at_every_load = true,
 	action = function(pos)
 		local villages = rawget(_G, "mcl_villages")
 		local poi = villages and villages.get_poi and villages.get_poi(pos)
 		if not poi then return end
 		villages.remove_poi(poi.id)
-		core.log("action", string.format("[living_villages] the pulpit at %s is no %s",
-			core.pos_to_string(pos), tostring(poi.data)))
+		core.log("action", string.format("[living_villages] the %s at %s is no %s",
+			core.get_node(pos).name, core.pos_to_string(pos), tostring(poi.data)))
 	end,
 })
 
