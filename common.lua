@@ -411,8 +411,16 @@ local function find_sites(names, origin, radius, height)
 	return within(search().sites)
 end
 
+-- A village bell: VoxeLibre's stands on the ground; Mineclonia's also hangs from a ceiling
+-- or a wall (its villages' are mostly bell_ceiling), and drops as mcl_bells:bell.
+local BELLS = {"mcl_bells:bell", "mcl_bells:bell_ceiling", "mcl_bells:bell_wall"}
+local BELL_NAMES = {}
+for _, name in ipairs(BELLS) do BELL_NAMES[name] = true end
+
 local M
 M = {
+	BELLS = BELLS,
+	is_bell = function(name) return BELL_NAMES[name] == true end,
 	find_sites = find_sites,
 	fishing_pond_search_cap = FISHING_POND_SEARCH_CAP,
 	stop_walk = stop_walk,

@@ -167,7 +167,6 @@ local REGEN_SECONDS = 1
 local CLAIM_SECONDS = 30
 -- A Builder wants cobble by the hundred, so a quarrier keeps more of it.
 local QUARRY_KEEP = 64
-local BELL = "mcl_bells:bell"
 local BELL_RADIUS, BELL_HEIGHT = 48, 16
 local PEDDLE_MARGIN = 1.5
 local PEDDLE_MAX = 16
@@ -259,7 +258,7 @@ function M.choose_home(self)
 	local best, best_distance
 	for _, bell in ipairs(core.find_nodes_in_area(
 		{x = pos.x - BELL_RADIUS, y = pos.y - BELL_HEIGHT, z = pos.z - BELL_RADIUS},
-		{x = pos.x + BELL_RADIUS, y = pos.y + BELL_HEIGHT, z = pos.z + BELL_RADIUS}, {BELL})) do
+		{x = pos.x + BELL_RADIUS, y = pos.y + BELL_HEIGHT, z = pos.z + BELL_RADIUS}, common.BELLS)) do
 		local distance = vector.distance(pos, bell)
 		if distance <= BELL_RADIUS and (not best or distance < best_distance) then best, best_distance = bell, distance end
 	end

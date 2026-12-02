@@ -8,7 +8,6 @@
 -- (common.lua).
 local core = minetest
 local common = dofile(core.get_modpath("living_villages") .. "/common.lua")
-local BELL = "mcl_bells:bell"
 -- How far from its bed a villager looks for a bell: its own village. A hilly one
 -- spreads wide and tall (ticket 12: a bell 18 above most beds, and 54 to 70 across from
 -- others, drew one villager to the market), so this is wider than the tavern's.
@@ -77,7 +76,7 @@ end
 
 local function nearest_bell(self, origin)
 	-- Shared with the others gathering from near here (common.find_sites).
-	local sites = common.find_sites({BELL}, origin, SEARCH_RADIUS, SEARCH_HEIGHT)
+	local sites = common.find_sites(common.BELLS, origin, SEARCH_RADIUS, SEARCH_HEIGHT)
 	local best, best_distance
 	for _, site in ipairs(sites) do
 		local distance = vector.distance(origin, site)
@@ -217,7 +216,7 @@ local function join(self, pos, dtime, market_only)
 	-- A bell that has been taken down is no longer a place to gather: look for
 	-- another.
 	local node = bell and core.get_node_or_nil(bell.pos)
-	if bell and (skipped(self, bell.pos) or (node and node.name ~= BELL)) then
+	if bell and (skipped(self, bell.pos) or (node and not common.is_bell(node.name))) then
 		leave(self)
 		bell = nil
 	end

@@ -14,7 +14,6 @@
 -- far_trips.lua hides the bed from vanilla's test while it has this errand.
 local core = minetest
 local common = dofile(core.get_modpath("living_villages") .. "/common.lua")
-local BELL = "mcl_bells:bell"
 
 -- Bells are looked for this far from the villager's bed (bell.lua's gathering
 -- looks 48 out; the morning's search is nearer).
@@ -65,7 +64,7 @@ end
 -- is left alone, and not used.
 local function standing(pos)
 	local node = core.get_node_or_nil(pos)
-	return node ~= nil and node.name == BELL
+	return node ~= nil and common.is_bell(node.name)
 end
 
 local function skipped(self, pos)
@@ -107,7 +106,7 @@ end
 -- and that is not full.
 local function nearest_bell(self, origin)
 	-- Shared with the others setting off from near here (common.find_sites).
-	local sites = common.find_sites({BELL}, origin, SEARCH_RADIUS, SEARCH_HEIGHT)
+	local sites = common.find_sites(common.BELLS, origin, SEARCH_RADIUS, SEARCH_HEIGHT)
 	local best, best_distance
 	for _, site in ipairs(sites) do
 		local distance = vector.distance(origin, site)
