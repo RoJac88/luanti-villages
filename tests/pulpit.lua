@@ -11,7 +11,7 @@ minetest.registered_nodes = {["mcl_lectern:lectern"] = {
 	name = "mcl_lectern:lectern", mod_origin = "mcl_lectern", type = "node",
 	description = "Lectern", mesh = "mcl_lectern_lectern.obj", drawtype = "mesh",
 	tiles = {"mcl_lectern_lectern.png"}, drops = "mcl_lectern:lectern",
-	groups = {handy = 1, axey = 1},
+	groups = {handy = 1, axey = 1, lectern = 1},
 	collision_box = {type = "fixed", fixed = {{-0.32, 0.46, -0.32, 0.32, 0.175, 0.32}}},
 	on_place = function() end,
 }}
@@ -29,6 +29,8 @@ assert(pulpit.tiles[1] == "living_villages_pulpit.png" and pulpit.tiles[1] ~= le
 assert(pulpit.drops == "living_villages:pulpit")
 assert(pulpit.name == nil and pulpit.mod_origin == nil and pulpit.type == nil)
 assert(lectern.name == "mcl_lectern:lectern" and lectern.drops == "mcl_lectern:lectern", "lectern must be untouched")
+assert(pulpit.groups.lectern == nil and pulpit.groups.axey == 1, "no librarian's jobsite on Mineclonia")
+assert(lectern.groups.lectern == 1)
 pulpit.groups.handy = nil
 assert(lectern.groups.handy == 1, "groups table must not be shared with the lectern")
 local craft = crafts[1]
