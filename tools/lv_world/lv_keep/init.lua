@@ -410,6 +410,19 @@ local function keeper_status()
 end
 local keeper_timer = 0
 
+-- The most guests seated at once this evening: diners sit, eat and get up well before the
+-- census, which read seated=0 every evening on the Mineclonia world while 5 sat at once
+-- (2026-12-01).
+local seated_peak = {day = nil, count = 0}
+local function note_seated(day)
+	local count = 0
+	for _, e in pairs(core.luaentities) do
+		if e.name == "mobs_mc:villager" and e._villages_seated then count = count + 1 end
+	end
+	if seated_peak.day ~= day then seated_peak.day, seated_peak.count = day, 0 end
+	if count > seated_peak.count then seated_peak.count = count end
+end
+
 -- Who is at the tavern mid-evening (2026-11-13: a pantry of 24 dishes fed 4 to 7 a night
 -- while 13 starved), and why the rest are not.
 local function tavern_census()
@@ -434,8 +447,9 @@ local function tavern_census()
 				(pos and target) and string.format("%.0f", vector.distance(pos, target)) or "-")
 		end
 	end
-	core.log("action", string.format("[lv_keep] tavern day %d: seated=%d standing=%d walking=%d skipped=%d other=%d dined=%d",
-		day, counts.seated, counts.standing, counts.walking, counts.skipped, counts.other, counts.dined))
+	core.log("action", string.format("[lv_keep] tavern day %d: seated=%d seated_peak=%d standing=%d walking=%d skipped=%d other=%d dined=%d",
+		day, counts.seated, seated_peak.day == day and seated_peak.count or 0, counts.standing, counts.walking,
+		counts.skipped, counts.other, counts.dined))
 	table.sort(lines)
 	for _, line in ipairs(lines) do core.log("action", "[lv_keep]   tavern " .. line) end
 end
@@ -513,6 +527,7 @@ core.register_globalstep(function(dtime)
 		last_day = day
 		summary("work start")
 	end
+	if tod >= 15500 / 24000 and tod < 16600 / 24000 then note_seated(day) end
 	if tod >= 16600 / 24000 and tod < 17500 / 24000 and tavern_logged ~= day then
 		tavern_logged = day
 		tavern_census()
