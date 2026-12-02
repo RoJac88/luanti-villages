@@ -317,7 +317,22 @@ work.
    (without the cache fix, nobody takes the smoker). Still open: the food reaching the tavern.
    Mineclonia's farmers harvest into their own `_inventory`, which our market does not see,
    so the farmers have nothing to sell.
-4. The church exported and placed; the pulpit and cleric staffed.
+4. The church exported and placed; the pulpit and cleric staffed. Done:
+   - `schematics/church.mts` is VoxeLibre's stock church as `church_schematic.lua` furnishes it,
+     written by `tools/church_mts.py`, without the dirt foundation layer VoxeLibre sinks into
+     the ground, so the steps at its west doorway start at the ground. Every node name in it
+     exists in Mineclonia through its aliases (thinkpad world, 2026-12-01).
+   - It is placed after the tavern and before the butcher, scored like the tavern.
+   - Each building is planned once, in the record's `planned`. A village placed before the
+     church (the thinkpad world) is handed over again on its next load for the church alone.
+     Its tavern and butcher are kept clear: their footprints count as taken, and a site whose
+     "house" reaches into one of them is refused. Records from before `planned` count the
+     tavern and butcher as planned.
+   - `cleric.lua` counts a nil profession as unemployed on Mineclonia, as `keeper.lua` does,
+     so a villager Mineclonia left without work takes the pulpit.
+
+   Headless (`--scenario place`): the tavern, then the church facing the bell with its doorway
+   open and the pulpit at its place, then the butcher, each with a path to a street.
 
 ## Plan
 

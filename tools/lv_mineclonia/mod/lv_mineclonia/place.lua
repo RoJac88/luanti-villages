@@ -2,10 +2,11 @@
 -- docs/mineclonia-port.md, "Our buildings in a Mineclonia village"). Builds a village on the
 -- flat world round a bell: a cross of grass-path streets through it, four small houses in each
 -- quarter near the bell (a bed each), two larger ones further out with the spare beds, and four
--- villagers. When they take the bell, the mod places its tavern and butcher. Then PASS, or FAIL
--- and why: the tavern stands within NEAR of the bell having replaced a house, its doors where
--- mineclonia_layout says; every house is either standing whole or gone whole; the butcher
--- replaced nothing; both got a path to a street; and every villager has a bed again.
+-- villagers. When they take the bell, the mod places its tavern, church and butcher. Then PASS,
+-- or FAIL and why: the tavern stands within NEAR of the bell having replaced a house, its doors
+-- where mineclonia_layout says; the church's doorway open and its pulpit where they should be;
+-- every house is either standing whole or gone whole; the butcher replaced nothing; all got a
+-- path to a street; and every villager has a bed again.
 local core = minetest
 
 local RUN = tonumber(core.settings:get("lv_mineclonia_seconds")) or 150
@@ -144,9 +145,26 @@ local function doors_where_expected(name, at)
 	return true
 end
 
+-- The church has a doorway, no door: open at schematic (2, 1..2, 6..7), its pulpit at (8, 2, 8).
+local function church_where_expected(at)
+	local size = layout.BUILDINGS.church.size
+	local function node(sx, sy, sz)
+		local x, z = layout.rotate(sx, sz, size, at.rotation)
+		local pos = vector.new(at.pos.x + x, at.pos.y + sy, at.pos.z + z)
+		return core.get_node(pos).name, pos
+	end
+	for _, c in ipairs({{2, 1, 6}, {2, 2, 6}, {2, 1, 7}, {2, 2, 7}}) do
+		local name, pos = node(c[1], c[2], c[3])
+		if name ~= "air" then return false, "doorway " .. core.pos_to_string(pos) .. " is " .. name end
+	end
+	local name, pos = node(8, 2, 8)
+	if name ~= "living_villages:pulpit" then return false, "pulpit " .. core.pos_to_string(pos) .. " is " .. name end
+	return true
+end
+
 local function finish()
 	local failures = {}
-	local tavern, butcher = placed.tavern, placed.butcher
+	local tavern, butcher, church = placed.tavern, placed.butcher, placed.church
 	if not tavern then
 		failures[#failures + 1] = "no tavern placed"
 	else
@@ -160,6 +178,13 @@ local function finish()
 		local ok, why = doors_where_expected("tavern", tavern)
 		if not ok then failures[#failures + 1] = "tavern door: " .. why end
 		if not tavern.path then failures[#failures + 1] = "tavern has no path to a street" end
+	end
+	if not church then
+		failures[#failures + 1] = "no church placed"
+	else
+		local ok, why = church_where_expected(church)
+		if not ok then failures[#failures + 1] = "church " .. why end
+		if not church.path then failures[#failures + 1] = "church has no path to a street" end
 	end
 	if not butcher then
 		failures[#failures + 1] = "no butcher placed"
@@ -186,8 +211,9 @@ local function finish()
 		end
 	end
 	log("houses gone %d of %d", gone, #houses)
-	if tavern and gone ~= (tavern.replaced or 0) then
-		failures[#failures + 1] = gone .. " houses gone, the tavern replaced " .. tostring(tavern.replaced)
+	local replaced = (tavern and tavern.replaced or 0) + (church and church.replaced or 0)
+	if gone ~= replaced then
+		failures[#failures + 1] = gone .. " houses gone, our buildings replaced " .. replaced
 	end
 	for i, object in ipairs(villagers) do
 		local e = object:get_luaentity()

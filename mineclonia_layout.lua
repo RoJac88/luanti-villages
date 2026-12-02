@@ -9,6 +9,9 @@ local M = {}
 M.BUILDINGS = {
 	tavern = {file = "tavern", size = {x = 16, y = 10, z = 10}, entrance = {x = 0, z = 5}},
 	butcher = {file = "butcher", size = {x = 9, y = 11, z = 7}, entrance = {x = -1, z = 3}},
+	-- VoxeLibre's stock church as church_schematic.lua furnishes it, without its foundation
+	-- layer (tools/church_mts.py): the door in its west wall, the steps from x 0.
+	church = {file = "church", size = {x = 13, y = 14, z = 14}, entrance = {x = -1, z = 6}},
 }
 
 -- Where schematic cell (x, z) of a schematic `size` lands, from the site's corner, when

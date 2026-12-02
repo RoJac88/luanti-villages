@@ -52,6 +52,13 @@ local re = layout.entrance(tavern, {x = -5, z = 10}, r)
 assert(re.z == 10 or re.z == 25)
 assert(re.z == 10, "the side toward the bell")
 
+-- The church's entrance is outside its west door (x 2, z 6 to 7), at the foot of the steps.
+local church = layout.BUILDINGS.church
+local ce = layout.entrance(church, {x = 0, z = 0}, 0)
+assert(ce.x == -1 and ce.z == 6)
+ce = layout.entrance(church, {x = 0, z = 0}, 180)
+assert(ce.x == 13 and ce.z == 7, "turned round, outside the east side")
+
 -- A path from the entrance to the nearest street, round what is blocked, over steps of one.
 do
 	local area = {columns = {}}

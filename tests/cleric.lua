@@ -236,4 +236,22 @@ do
 	assert(cleric.employ(farmhand, free))
 end
 
+-- On Mineclonia an unemployed villager has no profession, and takes a free pulpit; on
+-- VoxeLibre no profession is not "unemployed".
+do
+	local free = {x = 400, y = 0, z = 0}
+	nodes[key(free)] = "living_villages:pulpit"
+	metas[key(free)] = {}
+	local voxelibre = villager("nil_vl", {x = 399, y = 0, z = 0})
+	voxelibre._profession = nil
+	assert(not cleric.employ(voxelibre, free))
+	mobs_mc = {villager_base = {}}
+	local mineclonia_cleric = dofile("cleric.lua")
+	mobs_mc = nil
+	local jobless = villager("nil_mcla", {x = 399, y = 0, z = 0})
+	jobless._profession = nil
+	assert(mineclonia_cleric.employ(jobless, free) and jobless._profession == "cleric")
+	assert(metas[key(free)].villager == "nil_mcla")
+end
+
 print("cleric.lua: ok")

@@ -21,7 +21,8 @@ local M = {}
 
 -- What is placed, in order: the tavern and the church belong in the middle; the butcher
 -- anywhere on free ground.
-M.ORDER = {{name = "tavern"}, {name = "butcher", free_only = true}}
+M.ORDER = {{name = "tavern"}, {name = "church"}, {name = "butcher", free_only = true}}
+for _, want in ipairs(M.ORDER) do village.WANTED[#village.WANTED + 1] = want.name end
 
 local VILLAGER = "mobs_mc:villager"
 local DIRT, GRASS, PATH = "mcl_core:dirt", "mcl_core:dirt_with_grass", "mcl_core:grass_path"
@@ -213,80 +214,111 @@ local function place_all(index, entry, minp, maxp, opts)
 		{height = height, claimed = function(x, y, z) return claimed[x .. "," .. y .. "," .. z] end,
 			worn = opts and opts.worn})
 	local taken, beds_removed, placed, cleared = {}, 0, {}, {}
+	-- Only what is not yet planned (a village placed before the church gets the church), and
+	-- clear of the buildings already there, which the survey reads as houses.
+	local todo = {}
+	for _, name in ipairs(village.unplanned(entry, village.WANTED)) do todo[name] = true end
+	for _, b in ipairs(entry.buildings or {}) do
+		local kind = layout.BUILDINGS[b.name]
+		if kind and b.pos then
+			local fx, fz = layout.footprint(kind.size, tonumber(b.rotat) or 0)
+			taken[#taken + 1] = {minp = {x = b.pos.x, z = b.pos.z}, maxp = {x = b.pos.x + fx - 1, z = b.pos.z + fz - 1}}
+		end
+	end
+	local standing = #taken
+	local function in_standing(x, z)
+		for i = 1, standing do if within(taken[i].minp, taken[i].maxp, x, z) then return true end end
+		return false
+	end
 	for _, want in ipairs(M.ORDER) do
-		local building = layout.BUILDINGS[want.name]
-		local function blocked_by(lo, hi)
-			return function(x, z)
-				if within(lo, hi, x, z) then return true end
-				for _, t in ipairs(taken) do if within(t.minp, t.maxp, x, z) then return true end end
+		if todo[want.name] then
+			local building = layout.BUILDINGS[want.name]
+			local function blocked_by(lo, hi)
+				return function(x, z)
+					if within(lo, hi, x, z) then return true end
+					for _, t in ipairs(taken) do if within(t.minp, t.maxp, x, z) then return true end end
+					return false
+				end
+			end
+			-- A site whose entrance has a way to a street, facing the bell if it can: with the
+			-- houses the site replaces counted as cleared.
+			local function accept(site)
+				local free = {}
+				for k in pairs(cleared) do free[k] = true end
+				for _, id in ipairs(site.houses) do
+					for _, cell in ipairs(area.houses[id].cells) do
+						-- A "house" reaching into one of our buildings is that building: never taken.
+						if in_standing(cell.x, cell.z) then return false end
+						free[hkey(cell.x, cell.z)] = true
+					end
+				end
+				local first = layout.facing(building, site.minp, site.rotation, bell)
+				for _, rotation in ipairs({first, (first + 180) % 360}) do
+					local fx, fz = layout.footprint(building.size, rotation)
+					local lo = {x = site.minp.x, z = site.minp.z}
+					local hi = {x = lo.x + fx - 1, z = lo.z + fz - 1}
+					local entrance = layout.entrance(building, lo, rotation)
+					local steps = layout.path(area, sites, entrance, site.minp.y,
+						{cleared = free, blocked = blocked_by(lo, hi)})
+					if steps then
+						site.turned, site.steps, site.entrance = rotation, steps, entrance
+						return true
+					end
+				end
 				return false
 			end
-		end
-		-- A site whose entrance has a way to a street, facing the bell if it can: with the
-		-- houses the site replaces counted as cleared.
-		local function accept(site)
-			local free = {}
-			for k in pairs(cleared) do free[k] = true end
-			for _, id in ipairs(site.houses) do
-				for _, cell in ipairs(area.houses[id].cells) do free[hkey(cell.x, cell.z)] = true end
-			end
-			local first = layout.facing(building, site.minp, site.rotation, bell)
-			for _, rotation in ipairs({first, (first + 180) % 360}) do
+			local site = sites.choose(area, bell, building.size, {
+				villagers = here, taken = taken, beds_removed = beds_removed, free_only = want.free_only,
+				accept = accept,
+			})
+			if not site then
+				log("no site for the %s round the bell at %s", want.name, core.pos_to_string(bell))
+			else
+				local rotation = site.turned
 				local fx, fz = layout.footprint(building.size, rotation)
 				local lo = {x = site.minp.x, z = site.minp.z}
 				local hi = {x = lo.x + fx - 1, z = lo.z + fz - 1}
-				local entrance = layout.entrance(building, lo, rotation)
-				local steps = layout.path(area, sites, entrance, site.minp.y,
-					{cleared = free, blocked = blocked_by(lo, hi)})
-				if steps then
-					site.turned, site.steps, site.entrance = rotation, steps, entrance
-					return true
+				local floor = site.minp.y
+				local released = 0
+				for _, id in ipairs(site.houses) do
+					local house = area.houses[id]
+					released = released + remove_house(house, area, people)
+					for _, cell in ipairs(house.cells) do cleared[hkey(cell.x, cell.z)] = true end
 				end
+				level(area, lo, hi, floor, building.size.y)
+				local origin = {x = lo.x, y = floor + 1, z = lo.z}
+				local file = core.get_modpath("living_villages") .. "/schematics/" .. building.file .. ".mts"
+				core.place_schematic(origin, file, tostring(rotation), nil, true)
+				construct(origin, {x = hi.x, y = floor + building.size.y, z = hi.z})
+				notify_caches(origin, {x = hi.x, y = floor + building.size.y, z = hi.z})
+				local entrance, steps = site.entrance, site.steps
+				local laid = lay_path(area, steps or {}, entrance, floor)
+				taken[#taken + 1] = {minp = {x = lo.x, z = lo.z}, maxp = {x = hi.x, z = hi.z}}
+				beds_removed = beds_removed + site.beds
+				placed[#placed + 1] = {
+					name = want.name, pos = origin, rotat = tostring(rotation),
+					entrance = {x = entrance.x, y = floor + 1, z = entrance.z},
+					replaced = #site.houses, beds = site.beds,
+				}
+				log("placed the %s at %s (turned %d, entrance %s), %.0f from the bell at %s: replaced %d houses (%d beds,"
+					.. " %d villagers rehoused) and %d field or decoration columns; path %s",
+					want.name, core.pos_to_string(origin), rotation, core.pos_to_string(placed[#placed].entrance),
+					math.sqrt((lo.x + hi.x - 2 * bell.x) ^ 2 + (lo.z + hi.z - 2 * bell.z) ^ 2) / 2,
+					core.pos_to_string(bell), #site.houses, site.beds, released, site.light,
+					steps and (#steps .. " steps to a street, " .. laid .. " laid") or "to no street")
 			end
-			return false
-		end
-		local site = sites.choose(area, bell, building.size, {
-			villagers = here, taken = taken, beds_removed = beds_removed, free_only = want.free_only,
-			accept = accept,
-		})
-		if not site then
-			log("no site for the %s round the bell at %s", want.name, core.pos_to_string(bell))
-		else
-			local rotation = site.turned
-			local fx, fz = layout.footprint(building.size, rotation)
-			local lo = {x = site.minp.x, z = site.minp.z}
-			local hi = {x = lo.x + fx - 1, z = lo.z + fz - 1}
-			local floor = site.minp.y
-			local released = 0
-			for _, id in ipairs(site.houses) do
-				local house = area.houses[id]
-				released = released + remove_house(house, area, people)
-				for _, cell in ipairs(house.cells) do cleared[hkey(cell.x, cell.z)] = true end
-			end
-			level(area, lo, hi, floor, building.size.y)
-			local origin = {x = lo.x, y = floor + 1, z = lo.z}
-			local file = core.get_modpath("living_villages") .. "/schematics/" .. building.file .. ".mts"
-			core.place_schematic(origin, file, tostring(rotation), nil, true)
-			construct(origin, {x = hi.x, y = floor + building.size.y, z = hi.z})
-			notify_caches(origin, {x = hi.x, y = floor + building.size.y, z = hi.z})
-			local entrance, steps = site.entrance, site.steps
-			local laid = lay_path(area, steps or {}, entrance, floor)
-			taken[#taken + 1] = {minp = {x = lo.x, z = lo.z}, maxp = {x = hi.x, z = hi.z}}
-			beds_removed = beds_removed + site.beds
-			placed[#placed + 1] = {
-				name = want.name, pos = origin, rotat = tostring(rotation),
-				entrance = {x = entrance.x, y = floor + 1, z = entrance.z},
-				replaced = #site.houses, beds = site.beds,
-			}
-			log("placed the %s at %s (turned %d, entrance %s), %.0f from the bell at %s: replaced %d houses (%d beds,"
-				.. " %d villagers rehoused) and %d field or decoration columns; path %s",
-				want.name, core.pos_to_string(origin), rotation, core.pos_to_string(placed[#placed].entrance),
-				math.sqrt((lo.x + hi.x - 2 * bell.x) ^ 2 + (lo.z + hi.z - 2 * bell.z) ^ 2) / 2,
-				core.pos_to_string(bell), #site.houses, site.beds, released, site.light,
-				steps and (#steps .. " steps to a street, " .. laid .. " laid") or "to no street")
 		end
 	end
 	index.update_village(bell, village.RADIUS, function(record)
+		local planned = record.planned
+		if not planned then
+			planned = {}
+			for _, name in ipairs(village.WANTED) do
+				if not todo[name] then planned[name] = true end
+			end
+		end
+		for name in pairs(todo) do planned[name] = true end
+		record.planned = planned
 		record.buildings = record.buildings or {}
 		for _, b in ipairs(placed) do
 			record.buildings[#record.buildings + 1] = b
