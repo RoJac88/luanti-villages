@@ -180,6 +180,12 @@ do
 	assert(dinner.wants(starving, math.floor(need), 1, possessions.assess, nil, cheap), "starving: tonight's dinner")
 	assert(not dinner.wants(villager("st2", {[EMERALD] = 72}, {_villages_food = 0}), math.ceil(need) + 1, 1,
 		possessions.assess, nil, cheap), "not above its worth")
+	-- Said no while hungry, at the street price; starving the same evening, it is asked again.
+	local later = villager("st3", {[EMERALD] = 72}, {_villages_food = 1})
+	local price = math.floor(possessions.assess(villager("st4", {[EMERALD] = 72}, {_villages_food = 0})).value(BREAD))
+	assert(not dinner.wants(later, price, 1, possessions.assess, nil, cheap), "hungry: the street is cheaper")
+	later._villages_food = 0
+	assert(dinner.wants(later, price, 1, possessions.assess, nil, cheap), "starving: it dines after all")
 end
 -- Paying teaches it more than seeing: LEARN_TRADE.
 local payer = villager("pay", {})

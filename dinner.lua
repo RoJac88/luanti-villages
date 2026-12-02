@@ -252,7 +252,13 @@ end
 -- dinner look fair. Returns whether it dines and what a dinner is worth to it.
 function M.wants(self, price, day, assess, dishes, heard)
 	local choice = self._villages_dinner_choice
-	if choice and choice.day == day and choice.price == price then return choice.dines, choice.value end
+	-- Asked again once it starves: the street discount it decided by no longer applies.
+	-- Guests that said no while hungry took the 1-emerald raw plate once starving, all
+	-- evening (thinkpad world, 2026-12-01).
+	local starving = food.state(self) == "starving"
+	if choice and choice.day == day and choice.price == price and (choice.starving or false) == starving then
+		return choice.dines, choice.value
+	end
 	local view = assess(self)
 	local value = view.value(BREAD) or 0
 	if dishes and #dishes > 0 and view.variety then
@@ -265,12 +271,12 @@ function M.wants(self, price, day, assess, dishes, heard)
 	-- to 327 emeralds valued a loaf at 60 to 125, heard a butcher with 2 emeralds offer a
 	-- baked potato at 8.4, and turned a 62-emerald dinner down every evening for the keeper's
 	-- 1-emerald raw plate, until the keeper had nothing left to stock it with.
-	local street = food.state(self) ~= "starving" and M.street_cost(heard) or nil
+	local street = not starving and M.street_cost(heard) or nil
 	local loaf = prices.price(self._villages_prices, BREAD)
 	if street and loaf and street < loaf then value = value * street / loaf end
 	local dines = value >= price
 	if not choice or choice.day ~= day then prices.learn(self, ITEM, price, prices.LEARN_NEWS) end
-	self._villages_dinner_choice = {day = day, price = price, dines = dines, value = value}
+	self._villages_dinner_choice = {day = day, price = price, dines = dines, value = value, starving = starving}
 	return dines, value
 end
 
