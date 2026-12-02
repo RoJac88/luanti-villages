@@ -133,7 +133,7 @@ local function wants_jukebox(self)
 	if self.child or not self._id or self._jobsite or self._villages_farm_seek
 		or self._villages_left_unemployed then return false end
 	-- Mineclonia leaves an unemployed villager's profession nil.
-	return self._profession == "unemployed" or (game.mineclonia and self._profession == nil)
+	return game.unemployed(self)
 		or self._villages_keeper == true
 end
 

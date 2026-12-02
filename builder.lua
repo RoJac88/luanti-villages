@@ -44,6 +44,7 @@
 -- navigation.lua and the modules that leave a working villager alone already know.
 local core = minetest
 local common = dofile(core.get_modpath("living_villages") .. "/common.lua")
+local game = dofile(core.get_modpath("living_villages") .. "/game.lua")
 local census = dofile(core.get_modpath("living_villages") .. "/village_census.lua")
 local economy_clock = dofile(core.get_modpath("living_villages") .. "/economy_clock.lua")
 local economy_report = dofile(core.get_modpath("living_villages") .. "/economy_report.lua")
@@ -169,7 +170,7 @@ end
 
 -- A villager a new village left out of work (village_staffing.lua) stays out of it.
 local function eligible(self)
-	return not self.child and self._id ~= nil and not self._jobsite and self._profession == "unemployed"
+	return not self.child and self._id ~= nil and not self._jobsite and game.unemployed(self)
 		and not self._villages_left_unemployed
 end
 
@@ -524,7 +525,7 @@ local function next_need(bench, also_skip)
 		local villagers = economy_report.around(bench, VILLAGE_RADIUS)
 		survey = needs.survey(core, bench, {
 			radius = VILLAGE_RADIUS, height = SURVEY_HEIGHT, range = site_finder.config.range,
-			villagers = villagers, common = common,
+			villagers = villagers, common = common, unemployed = game.unemployed,
 			food = economy_clock.enabled() and food or nil, gap = worst_gap(report),
 			stone_short = economy_clock.enabled() and stone_short(report, villagers),
 		})

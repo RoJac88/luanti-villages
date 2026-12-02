@@ -14,6 +14,7 @@
 -- missing, looked up at the call (the Builder is installed later than the rest).
 local core = minetest
 local common = dofile(core.get_modpath("living_villages") .. "/common.lua")
+local game = dofile(core.get_modpath("living_villages") .. "/game.lua")
 
 local M = {}
 
@@ -71,7 +72,7 @@ M.LEFT_UNEMPLOYED = "_villages_left_unemployed"
 
 -- Who may take one: an adult out of work, with no jobsite, not left out of work on purpose.
 function M.eligible(self)
-	return not self.child and self._id ~= nil and not self._jobsite and self._profession == "unemployed"
+	return not self.child and self._id ~= nil and not self._jobsite and game.unemployed(self)
 		and not self[M.LEFT_UNEMPLOYED]
 end
 

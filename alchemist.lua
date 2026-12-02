@@ -20,6 +20,7 @@
 -- job_blocks.lua hands stands out to a villager out of work (job_seek.lua); a new village
 -- is never staffed with one (village_staffing.lua), since none is ever generated.
 local core = minetest
+local game = dofile(core.get_modpath("living_villages") .. "/game.lua")
 local ledger = dofile(core.get_modpath("living_villages") .. "/ledger.lua")
 local goods = dofile(core.get_modpath("living_villages") .. "/goods.lua")
 local recipes = dofile(core.get_modpath("living_villages") .. "/recipes.lua")
@@ -298,7 +299,7 @@ end
 
 -- Who may take one: an adult out of work, as for any job block (job_blocks.eligible).
 local function eligible(self)
-	return not self.child and self._id ~= nil and not self._jobsite and self._profession == "unemployed"
+	return not self.child and self._id ~= nil and not self._jobsite and game.unemployed(self)
 		and not self._villages_left_unemployed
 end
 

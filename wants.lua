@@ -28,6 +28,7 @@
 -- For BOOK.days of game time after (`_villages_wants.book.until`) its work goes BOOK.rate
 -- faster; then the book is used up. Its worth is that gain on DAILY_WORK a day.
 local core = minetest
+local game = dofile(core.get_modpath("living_villages") .. "/game.lua")
 local ledger = dofile(core.get_modpath("living_villages") .. "/ledger.lua")
 
 local M = {}
@@ -110,7 +111,7 @@ local function wanted_by(self, good)
 	-- carries the morning's `_villages_labour` (run 45, a tool smith wanting an axe).
 	-- So does a crafter labouring with nothing to make today (production.lua, ticket 19b).
 	local idle = self._villages_idle
-	local labours = self._profession == "nitwit" or (self._profession == "unemployed" and not self._jobsite)
+	local labours = game.labours(self)
 		or (idle ~= nil and idle.idle and idle.day == core.get_day_count())
 	local labour = self._villages_labour
 	return labours and good.activities ~= nil and labour ~= nil and good.activities[labour.activity] == true

@@ -24,4 +24,18 @@ assert(not native(function() end, nil), "gopath(target, callback)")
 assert(not native(function() end, true), "gopath(target, callback, true)")
 assert(not native({arrived = function() end}, nil), "gopath(target, {arrived, lost})")
 assert(not native(nil, true), "gopath(bed, nil, true)")
+-- Out of work, and labouring: on Mineclonia no profession is out of work.
+local mcla = dofile("game.lua")
+assert(game.unemployed({_profession = "unemployed"}) and not game.unemployed({}))
+assert(game.labours({_profession = "nitwit", _jobsite = {}}) and not game.labours({_profession = "unemployed", _jobsite = {}}))
+mobs_mc = {villager_base = {}}
+mcla = dofile("game.lua")
+mobs_mc = nil
+assert(mcla.unemployed({}) and mcla.labours({}) and not mcla.labours({_jobsite = {}}))
+assert(not mcla.unemployed({_profession = "farmer"}))
+-- Names as the game has them.
+minetest.registered_aliases = {["mcl_core:tree"] = "mcl_trees:tree_oak"}
+assert(game.resolve("mcl_core:tree") == "mcl_trees:tree_oak" and game.resolve("mcl_core:cobble") == "mcl_core:cobble")
+assert(game.resolve(nil) == nil)
+minetest.registered_aliases = nil
 print("game: ok")

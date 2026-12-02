@@ -293,7 +293,7 @@ end
 -- `radius` (horizontally) and `height`; only beds within `range` (the Builder's site range)
 -- count for the civic needs, since a building can only go up that near.
 --   opts: {radius, height, range, villagers, food (module or nil with the economy off),
---          common, gap, skip, stone_short}
+--          common, gap, skip, stone_short, unemployed (game.unemployed)}
 function M.survey(core, bench, opts)
 	local minp = {x = bench.x - opts.radius, y = bench.y - opts.height, z = bench.z - opts.radius}
 	local maxp = {x = bench.x + opts.radius, y = bench.y + opts.height, z = bench.z + opts.radius}
@@ -355,7 +355,8 @@ function M.survey(core, bench, opts)
 	if food then survey.food = {adults = 0, hungry = 0, starving = 0} end
 	for _, villager in ipairs(opts.villagers or {}) do
 		if not villager._bed then survey.bedless = survey.bedless + 1 end
-		if villager._profession == "unemployed" and not villager._jobsite
+		local unemployed = opts.unemployed and opts.unemployed(villager) or villager._profession == "unemployed"
+		if unemployed and not villager._jobsite
 			and not villager._villages_keeper and not villager._villages_builder then
 			survey.idle = survey.idle + 1
 		end
