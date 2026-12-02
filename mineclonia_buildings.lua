@@ -22,7 +22,10 @@ local M = {}
 -- What is placed, in order: the tavern and the church belong in the middle; the butcher
 -- anywhere on free ground.
 M.ORDER = {{name = "tavern"}, {name = "church"}, {name = "butcher", free_only = true}}
-for _, want in ipairs(M.ORDER) do village.WANTED[#village.WANTED + 1] = want.name end
+-- Their names, for mineclonia_village.lua (init.lua hands them to the copy that notices villagers).
+M.WANTED = {}
+for _, want in ipairs(M.ORDER) do M.WANTED[#M.WANTED + 1] = want.name end
+village.WANTED = M.WANTED
 
 local VILLAGER = "mobs_mc:villager"
 local DIRT, GRASS, PATH = "mcl_core:dirt", "mcl_core:dirt_with_grass", "mcl_core:grass_path"
