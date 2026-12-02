@@ -772,6 +772,9 @@ core.register_on_mods_loaded(function()
 	-- Mineclonia's own search (acquire_job_site) finds an unemployed villager its job.
 	if not game.mineclonia then
 		dofile(core.get_modpath("living_villages") .. "/job_seek.lua").install(def, navigation_api, job_roles)
+	else
+		-- It knows nothing of the chopping block or the alchemist's stand.
+		dofile(core.get_modpath("living_villages") .. "/mineclonia_job_seek.lua").install(def, job_roles)
 	end
 	mark("job_seek")
 	-- Outside job_seek, so that a Builder's house keeps its own villager.
