@@ -983,6 +983,8 @@ if game.mineclonia and core.settings:get_bool("living_villages_mineclonia_buildi
 		return paths_api ~= nil and paths_api.is_worn(core.hash_node_position({x = x, y = y, z = z}))
 	end
 	mineclonia_village.on_pending = function(entry) mineclonia_buildings.start(village_index, entry, {worn = worn}) end
+	-- Each dofile makes its own copy of mineclonia_village.lua: this one notices villagers.
+	mineclonia_village.WANTED = mineclonia_buildings.WANTED
 end
 -- The cartographer's charts (ticket 38a): sites for explorer maps, found by generating land.
 charting = dofile(core.get_modpath("living_villages") .. "/charting.lua").install({

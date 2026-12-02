@@ -17,6 +17,7 @@
 -- deleted.
 local core = minetest
 local common = dofile(core.get_modpath("living_villages") .. "/common.lua")
+local game = dofile(core.get_modpath("living_villages") .. "/game.lua")
 local PULPIT = "living_villages:pulpit"
 local PROFESSION = "cleric"
 local CLAIM_RADIUS = 48
@@ -48,7 +49,9 @@ end
 local function wants_pulpit(self)
 	if self.child or not self._id or self._jobsite or self._villages_farm_seek
 		or self._villages_left_unemployed then return false end
+	-- Mineclonia's unemployed have no profession (keeper.lua does the same).
 	return self._profession == "unemployed" or self._profession == PROFESSION
+		or (game.mineclonia and self._profession == nil)
 end
 
 local function employ(self, pos)

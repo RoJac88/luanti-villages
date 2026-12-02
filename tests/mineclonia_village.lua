@@ -119,4 +119,37 @@ do
 	village.on_pending = nil
 end
 
+-- Each building is planned once: one this mod places later (the church) is planned for a
+-- village already placed, the rest left alone.
+do
+	local names = {"tavern", "church", "butcher"}
+	local function list(t) return table.concat(t, ",") end
+	assert(list(village.unplanned({placement = "pending", buildings = {}}, names)) == "tavern,church,butcher")
+	-- Placed before `planned` was kept: the tavern and the butcher were planned then, placed or not.
+	assert(list(village.unplanned({placement = "placed", buildings = {{name = "tavern"}}}, names)) == "church")
+	assert(list(village.unplanned({placement = "placed", buildings = {}, planned = {tavern = true, church = true,
+		butcher = true}}, names)) == "")
+	assert(list(village.unplanned({placement = "placed", planned = {tavern = true, butcher = true}}, names)) == "church")
+
+	local index = new_index()
+	local handed = {}
+	village.on_pending = function(entry) handed[#handed + 1] = entry end
+	village.WANTED = names
+	local old = {x = 1900, y = 20, z = 1900}
+	index.update_village(old, village.RADIUS, function(entry)
+		entry.game, entry.bell, entry.placement = "mineclonia", old, "placed"
+		entry.buildings = {{name = "tavern"}, {name = "butcher"}}
+	end)
+	village.notice({_bell = old}, index)
+	assert(#handed == 1, "placed before the church: handed over for it")
+	local done = {x = -1900, y = 20, z = 1900}
+	index.update_village(done, village.RADIUS, function(entry)
+		entry.game, entry.bell, entry.placement = "mineclonia", done, "placed"
+		entry.planned = {tavern = true, church = true, butcher = true}
+	end)
+	village.notice({_bell = done}, index)
+	assert(#handed == 1, "all planned: left alone")
+	village.on_pending, village.WANTED = nil, {}
+end
+
 print("mineclonia_village.lua: ok")
