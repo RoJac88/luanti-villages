@@ -451,6 +451,28 @@ sleeper._sleeping_pose = nil
 def.do_custom(sleeper, 0.1)
 assert(sleeper._villages_church and sleeper._villages_church.since == now and #gopaths == count + 1,
 	"walks once awake, timed from then")
+
+-- Standing on the ground in Mineclonia, a villager's velocity reads -1.58
+-- straight down; its collision result says it is on the ground. That is not a
+-- fall: it walks in, and once at its place it is there.
+local grounded = cleric_named("grounded", at(start))
+grounded.object:set_velocity({x = 0, y = -1.58, z = 0})
+grounded._moveresult = {touching_ground = true}
+def.do_custom(grounded, 0.1)
+assert(grounded.state == "gowp" and grounded._villages_follow, "walks in, not waiting out a fall")
+drive(grounded)
+grounded.object:set_velocity({x = 0, y = -1.58, z = 0})
+def.do_custom(grounded, 0.1)
+assert(grounded.order == "stand" and church.still(grounded), "there at its place")
+-- Off the ground by its collision result, it is mid-jump, whatever it reads.
+grounded._moveresult = {touching_ground = false}
+still(grounded, {x = 9, y = 3, z = 7})
+def.do_custom(grounded, 0.1)
+assert(grounded.state == "stand" and not grounded._villages_follow, "waits for the landing")
+grounded._moveresult = {touching_ground = true}
+def.do_custom(grounded, 0.1)
+assert(grounded.state == "gowp", "then walks")
+metas[key(pulpit)] = {villager = "cleric"}
 metas[key(pulpit)] = {villager = "cleric"}
 
 -- A cleric with no pulpit of its own sits with the others during the service.

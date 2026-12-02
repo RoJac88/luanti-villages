@@ -299,10 +299,22 @@ local function on_level(pos, cell)
 	return rise >= -0.52 and rise <= -0.3
 end
 
+-- Mid-jump or falling. Mineclonia keeps the engine's collision result from this
+-- step (mcl_mobs api.lua): a villager standing still on the ground there has a
+-- velocity of -1.58 straight down (2026-12-02, day 121), which read as falling
+-- left a cleric waiting at its bedside for a jump to end, and never there at
+-- the pulpit. VoxeLibre has no such field, and a grounded villager there is at
+-- rest.
+local function in_air(self)
+	local moved = self._moveresult
+	if type(moved) == "table" then return not (moved.touching_ground or moved.standing_on_object) end
+	local v = self.object:get_velocity()
+	return v ~= nil and math.abs(v.y) > 0.1
+end
+
 -- Standing, not mid-jump, on the floor of cell's level.
 local function standing_on_level(self, pos, cell)
-	local v = self.object:get_velocity()
-	return on_level(pos, cell) and not (v and math.abs(v.y) > 0.1)
+	return on_level(pos, cell) and not in_air(self)
 end
 
 -- Keep walking to cell. Returns false once the church is given up: out of time,
@@ -485,8 +497,7 @@ local function walk_inside(self, church, pos)
 		return false
 	end
 	if self.state == "gowp" and church.goal and same(church.goal, church.stand) then return true end
-	local v = self.object:get_velocity()
-	if v and math.abs(v.y) > 0.1 then return true end
+	if in_air(self) then return true end
 	local path
 	local on_dais = cell_at(church.cells, pos)
 	if on_dais then
