@@ -21,6 +21,26 @@ end
 M.id = M.detect(rawget(_G, "mobs_mc"))
 M.mineclonia = M.id == "mineclonia"
 
+-- Out of work: VoxeLibre's "unemployed", Mineclonia's no profession at all (its nitwit is
+-- "nitwit", as VoxeLibre's).
+function M.unemployed(self)
+	return self._profession == "unemployed" or (M.mineclonia and self._profession == nil)
+end
+
+-- A villager that labours (labour.lua) rather than works a job: a nitwit, or one out of work
+-- with no job block.
+function M.labours(self)
+	return self._profession == "nitwit" or (M.unemployed(self) and not self._jobsite)
+end
+
+-- The name a node or item goes by in this game: Mineclonia keeps VoxeLibre's names as
+-- aliases (mcl_core:tree is mcl_trees:tree_oak), and a node read back from the map has the
+-- real name. nil stays nil.
+function M.resolve(name)
+	local aliases = name and core and core.registered_aliases
+	return aliases and aliases[name] or name
+end
+
 function M.native_gopath(arg2, arg3)
 	local t = type(arg2)
 	return t ~= "function" and t ~= "table" and arg3 ~= true

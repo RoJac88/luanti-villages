@@ -54,6 +54,7 @@
 local core = minetest
 local clock = dofile(core.get_modpath("living_villages") .. "/economy_clock.lua")
 local common = dofile(core.get_modpath("living_villages") .. "/common.lua")
+local game = dofile(core.get_modpath("living_villages") .. "/game.lua")
 local possessions = dofile(core.get_modpath("living_villages") .. "/possessions.lua")
 local food = dofile(core.get_modpath("living_villages") .. "/food.lua")
 local ledger = dofile(core.get_modpath("living_villages") .. "/ledger.lua")
@@ -471,7 +472,7 @@ function M.idle_today(self)
 	-- A shepherd's flock is its work: dyeing is a side line, never a reason to labour. An
 	-- alchemist waits at its stand for stone and logs (ticket 20).
 	if self._profession == "shepherd" or self._villages_alchemist then return false end
-	if self._profession == "nitwit" or self._profession == "unemployed" or not M.recipes(self) then return false end
+	if self._profession == "nitwit" or game.unemployed(self) or not M.recipes(self) then return false end
 	local day = core.get_day_count()
 	local now = core.get_gametime and core.get_gametime() or 0
 	local idle = self._villages_idle

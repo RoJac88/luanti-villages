@@ -50,8 +50,7 @@ local function wants_pulpit(self)
 	if self.child or not self._id or self._jobsite or self._villages_farm_seek
 		or self._villages_left_unemployed then return false end
 	-- Mineclonia's unemployed have no profession (keeper.lua does the same).
-	return self._profession == "unemployed" or self._profession == PROFESSION
-		or (game.mineclonia and self._profession == nil)
+	return game.unemployed(self) or self._profession == PROFESSION
 end
 
 local function employ(self, pos)

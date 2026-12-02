@@ -111,6 +111,7 @@
 local core = minetest
 local clock = dofile(core.get_modpath("living_villages") .. "/economy_clock.lua")
 local common = dofile(core.get_modpath("living_villages") .. "/common.lua")
+local game = dofile(core.get_modpath("living_villages") .. "/game.lua")
 local possessions = dofile(core.get_modpath("living_villages") .. "/possessions.lua")
 local news = dofile(core.get_modpath("living_villages") .. "/market_news.lua")
 local commission = dofile(core.get_modpath("living_villages") .. "/commission.lua")
@@ -188,6 +189,26 @@ local BY_LOG, BY_SAPLING, LOGS, SAPLINGS = {}, {}, {}, {}
 for _, species in ipairs(SPECIES) do
 	BY_LOG[species.log], BY_SAPLING[species.sapling] = species, species
 	LOGS[#LOGS + 1], SAPLINGS[#SAPLINGS + 1] = species.log, species.sapling
+end
+-- A node read from the map has the game's own name: on Mineclonia mcl_trees:tree_oak for
+-- our mcl_core:tree (an alias there). Searches and set_node take ours. Filled on first use,
+-- once every mod has registered its aliases.
+local real_named
+local function by_real()
+	if not real_named then
+		real_named = {log = {}, sapling = {}}
+		for _, species in ipairs(SPECIES) do
+			real_named.log[game.resolve(species.log)] = species
+			real_named.sapling[game.resolve(species.sapling)] = species
+		end
+	end
+	return real_named
+end
+local function log_species(name)
+	return name and (BY_LOG[name] or by_real().log[name])
+end
+local function sapling_species(name)
+	return name and (BY_SAPLING[name] or by_real().sapling[name])
 end
 local BERRY = "mcl_farming:sweet_berry"
 local CANE = "mcl_core:reeds"
@@ -334,7 +355,7 @@ end
 
 function M.eligible(self)
 	if self.child or not self._id or not clock.enabled() or self._villages_keeper then return false end
-	if self._profession == "nitwit" or (self._profession == "unemployed" and not self._jobsite) then return true end
+	if game.labours(self) then return true end
 	if self._villages_alchemist then return M.self_quarry(self) end
 	-- A crafter with nothing to make today (ticket 19b).
 	return production.idle_today(self)
@@ -625,7 +646,7 @@ local function is_apple(stack) return stack:get_name() == APPLE end
 -- How far from its bed it forages: FORAGE_RADIUS for a nitwit or a villager with no job
 -- block, EMPLOYED_FORAGE_RADIUS for a crafter labouring on a day it has nothing to make.
 function M.forage_radius(self)
-	if self._profession == "nitwit" or (self._profession == "unemployed" and not self._jobsite) then
+	if game.labours(self) then
 		return FORAGE_RADIUS
 	end
 	return EMPLOYED_FORAGE_RADIUS
@@ -754,9 +775,9 @@ local function wild_tree(self)
 	if not bed then return nil end
 	local minp, maxp = area(bed, WILD_TREE_RADIUS, FORAGE_HEIGHT)
 	for _, pos in ipairs(core.find_nodes_in_area(minp, maxp, LOGS)) do
-		local species = BY_LOG[core.get_node_or_nil(pos).name]
+		local species = log_species(core.get_node_or_nil(pos).name)
 		local below = core.get_node_or_nil({x = pos.x, y = pos.y - 1, z = pos.z})
-		if species and below and not BY_LOG[below.name] and not is_skipped(self, pos) and beside(pos)
+		if species and below and not log_species(below.name) and not is_skipped(self, pos) and beside(pos)
 			and count_in({x = pos.x - 3, y = pos.y, z = pos.z - 3}, {x = pos.x + 3, y = pos.y + 10, z = pos.z + 3}, {species.leaves}) > 0 then
 			return pos, species
 		end
@@ -812,7 +833,7 @@ end
 -- Fells the grove tree standing at pos: its trunk and branches, of its own species.
 -- Its leaves are left to decay. Returns the log and how many.
 function M.fell(pos)
-	local species = BY_LOG[core.get_node_or_nil(pos).name]
+	local species = log_species(core.get_node_or_nil(pos).name)
 	if not species then return nil, 0 end
 	local minp = {x = pos.x - BRANCH_RADIUS, y = pos.y, z = pos.z - BRANCH_RADIUS}
 	local maxp = {x = pos.x + BRANCH_RADIUS, y = pos.y + TRUNK_MAX, z = pos.z + BRANCH_RADIUS}
@@ -832,11 +853,11 @@ function M.wood_target(self)
 	local max = grove_max(self)
 	for i, pos in ipairs(spots) do
 		local node = core.get_node_or_nil(pos)
-		local species = node and BY_LOG[node.name]
+		local species = node and log_species(node.name)
 		if species and possessions.count(self, species.log) < KEEP_GATHERED * 2 then
 			return {pos = pos, kind = "fell", index = i}
 		end
-		if node and not species and not BY_SAPLING[node.name] then return {pos = pos, kind = "replant", index = i} end
+		if node and not species and not sapling_species(node.name) then return {pos = pos, kind = "replant", index = i} end
 	end
 	if carried_sapling(self) and #spots < max then
 		local spot = M.grove_spot(self)

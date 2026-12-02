@@ -43,7 +43,8 @@ local function name_at(pos) return nodes[key(pos)] or "air" end
 local function matches(name, wanted)
 	for _, want in ipairs(wanted) do
 		local group = want:match("^group:(.*)")
-		if want == name or (group and GROUPS[name] and GROUPS[name][group]) then return true end
+		local alias = minetest.registered_aliases and minetest.registered_aliases[want]
+		if want == name or alias == name or (group and GROUPS[name] and GROUPS[name][group]) then return true end
 	end
 	return false
 end
@@ -911,6 +912,27 @@ do
 			assert(ledger.supplied(item), name .. " gathers " .. item .. ", which ledger.supplied misses")
 		end
 	end
+end
+
+-- On Mineclonia: its out of work have no profession, and labour; its trees, read back from
+-- the map, have its own names (mcl_core:tree is an alias of mcl_trees:tree_oak there).
+do
+	mobs_mc = {villager_base = {}}
+	minetest.registered_aliases = {["mcl_core:tree"] = "mcl_trees:tree_oak", ["mcl_core:sapling"] = "mcl_trees:sapling_oak"}
+	local mineclonia_labour = dofile("labour.lua")
+	mobs_mc = nil
+	local jobless = villager()
+	jobless._profession = nil
+	assert(mineclonia_labour.eligible(jobless), "no profession: out of work")
+	assert(not labour.eligible(jobless), "on VoxeLibre no profession is not out of work")
+	jobless._jobsite = {x = 1, y = 1, z = 1}
+	assert(not mineclonia_labour.eligible(jobless), "with a job block it works that")
+	local trunk = {x = 300, y = 1, z = 300}
+	for y = 0, 3 do nodes[key({x = trunk.x, y = trunk.y + y, z = trunk.z})] = "mcl_trees:tree_oak" end
+	local log, felled = mineclonia_labour.fell(trunk)
+	assert(log == "mcl_core:tree" and felled == 4, "felled, and counted under our name: " .. tostring(log))
+	assert(not nodes[key(trunk)], "trunk gone")
+	minetest.registered_aliases = nil
 end
 
 print("labour.lua: ok")
