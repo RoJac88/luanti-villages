@@ -6,6 +6,7 @@
 local core = minetest
 local common = dofile(core.get_modpath("living_villages") .. "/common.lua")
 local keeper = dofile(core.get_modpath("living_villages") .. "/keeper.lua")
+local spot = dofile(core.get_modpath("living_villages") .. "/tavern_spot.lua")
 local seat
 local JUKEBOX = "mcl_jukebox:jukebox"
 -- How far from its bed a villager looks for a tavern: its own village, not the next
@@ -44,6 +45,7 @@ local meal
 local function end_visit(self)
 	meal.stand(self)
 	seat.stand(self)
+	spot.release(self)
 	local route = self._villages_tavern_route
 	self._villages_tavern_route = nil
 	if route and route.status == "travelling" then common.stop_walk(self) end
@@ -82,8 +84,11 @@ visit = function(self)
 			-- would not be served: full, or unable to pay (meal.would_serve).
 			if not self._villages_keeper and self._villages_meal_day ~= day and meal.would_serve(self, jukebox)
 				and seat.reserve(self, jukebox) and seat.approach_seat(self) then
+				spot.release(self)
 				return
 			end
+			-- No chair: a spot clear of the furniture to stand at (tavern_spot.lua).
+			if not self._villages_keeper and spot.stand(self, jukebox) then return end
 			-- Stay put. Vanilla clears the order on every activity poll
 			-- (villager.lua do_activity's else branch), so hold it each tick;
 			-- "stand" is one of the orders that stops the wander
@@ -151,6 +156,7 @@ return function(def, shared_meal, shared_seat)
 		local result = original_activate(self, staticdata, dtime)
 		self._villages_tavern_route = nil
 		self._villages_tavern_arrived = nil
+		self._villages_tavern_still = nil
 		if self.order == "stand" then self.order = nil end
 		-- The meal entity is never saved; the evening's meal day is.
 		self._villages_meal, self._villages_seated_at = nil, nil
