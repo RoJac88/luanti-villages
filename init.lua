@@ -799,7 +799,8 @@ core.register_on_mods_loaded(function()
 	mark("tavern")
 	dofile(core.get_modpath("living_villages") .. "/player_meals.lua").install(meal, seat)
 	-- After the tavern, so its seated-guest check sees a pew first.
-	dofile(core.get_modpath("living_villages") .. "/church.lua").install(def, seat, cleric)
+	local church = dofile(core.get_modpath("living_villages") .. "/church.lua")
+	church.install(def, seat, cleric)
 	mark("church")
 	local bell = dofile(core.get_modpath("living_villages") .. "/bell.lua")
 	-- With the economy on, stalls show and sell real surplus (market_stall.lua, ticket 12).
@@ -930,6 +931,8 @@ core.register_on_mods_loaded(function()
 			-- A guest at its spot in the tavern stands still: Mineclonia's AI walked guests
 			-- about among the chairs and up onto the tables (tavern_spot.lua).
 			if tavern_spot.still(self) then return false end
+			-- So does a villager at its place in church, the cleric by the pulpit above all.
+			if church.still(self) then return false end
 			-- A walk ended elsewhere (navigation's stop, a seat, the church) leaves
 			-- Mineclonia's navigation still bound for its cell.
 			follower.end_native(self)

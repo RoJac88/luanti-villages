@@ -345,6 +345,27 @@ assert(stood.x == 9 and stood.z == 8 and cleric.order == "stand", "behind the pu
 assert(near(cleric.target_yaw, math.pi / 2), "faces -x, out at the pews")
 def.do_custom(cleric, 0.1)
 assert(#gopaths == count and cleric.order == "stand", "and stays")
+-- On Mineclonia its AI is kept off the cleric while it stands there (init.lua):
+-- that AI walked it off within seconds of each arrival. Only the first tick
+-- held there ends a walk of Mineclonia's.
+assert(church.still(cleric), "held still for Mineclonia")
+local cancels = 0
+cleric.cancel_navigation = function() cancels = cancels + 1 end
+def.do_custom(cleric, 0.1)
+assert(church.still(cleric) and cancels == 0, "no walk to end once there")
+-- Standing at its place restarts the clock, so a walk back after being moved
+-- off is timed afresh, not from the start of the morning.
+cleric._villages_church.since = now - 1000
+def.do_custom(cleric, 0.1)
+assert(cleric._villages_church and cleric._villages_church.since == now, "the clock restarts there")
+-- Moved off, it is no longer held, and walks back.
+still(cleric, {x = 9, y = 3, z = 7})
+def.do_custom(cleric, 0.1)
+assert(not church.still(cleric) and cleric.state == "gowp", "walks back with the follower")
+drive(cleric)
+def.do_custom(cleric, 0.1)
+assert(church.still(cleric) and cancels > 0, "held again on its return, any walk of Mineclonia's ended")
+cleric.cancel_navigation = nil
 local cell, dir = church.cleric_stand(pulpit, "cleric")
 assert(vector.equals(cell, behind_cell) and dir.x == -1)
 -- It already stands there before the service: the Pulpit stage.
@@ -399,6 +420,7 @@ settled.ready_to_path = function() return false end
 count = #gopaths
 for _ = 1, 5 do def.do_custom(settled, 0.1) end
 assert(#gopaths == count and settled._villages_church and not settled._villages_church.failures, "waits")
+assert(church.still(settled), "and Mineclonia's AI stays off it while it waits")
 settled.ready_to_path = nil
 def.do_custom(settled, 0.1)
 assert(#gopaths == count + 1, "then walks")
@@ -416,6 +438,19 @@ watched.jump = false
 watched._trading_players = {singleplayer = true}
 def.do_custom(watched, 0.1)
 assert(watched.jump == false, "not while trading")
+
+-- Asleep in Mineclonia's bed when the cleric's stage begins: the walk waits,
+-- and the time asleep does not count against it.
+local sleeper = cleric_named("sleeper", outside)
+sleeper._sleeping_pose = true
+count = #gopaths
+for _ = 1, 5 do def.do_custom(sleeper, 0.1) end
+now = now + 50
+assert(#gopaths == count and not sleeper._villages_church, "waits while asleep")
+sleeper._sleeping_pose = nil
+def.do_custom(sleeper, 0.1)
+assert(sleeper._villages_church and sleeper._villages_church.since == now and #gopaths == count + 1,
+	"walks once awake, timed from then")
 metas[key(pulpit)] = {villager = "cleric"}
 
 -- A cleric with no pulpit of its own sits with the others during the service.
