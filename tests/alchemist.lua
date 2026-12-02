@@ -23,7 +23,7 @@ minetest = {
 	settings = {get = function() return nil end, get_bool = function(_, _, default) return default end},
 	registered_nodes = {
 		["mcl_brewing:stand_000"] = {
-			description = "Brewing Stand", groups = {pickaxey = 1, container = 2, brewitem = 1},
+			description = "Brewing Stand", groups = {pickaxey = 1, container = 2, brewitem = 1, brewing_stand = 1},
 			tiles = {"mcl_brewing_top.png", "mcl_brewing_base.png", "mcl_brewing_side.png^[transformFX"},
 			drawtype = "nodebox", drop = "mcl_brewing:stand",
 			on_construct = function() end, on_timer = function() end, on_receive_fields = function() end,
@@ -56,6 +56,7 @@ assert(stand.drawtype == "nodebox" and stand.drop == NAME)
 assert(stand.on_construct == nil and stand.on_timer == nil and stand.on_receive_fields == nil
 	and stand.allow_metadata_inventory_put == nil and stand._mcl_hoppers_on_try_push == nil, "brews nothing")
 assert(stand.groups.container == nil and stand.groups.brewitem == nil and stand.groups.pickaxey == 1)
+assert(stand.groups.brewing_stand == nil, "no cleric's jobsite on Mineclonia")
 assert(minetest.registered_nodes["mcl_brewing:stand_000"].groups.container == 2, "the brewing stand untouched")
 assert(stand.tiles[1] ~= "mcl_brewing_top.png" and stand.tiles[1]:find("mcl_brewing_top.png", 1, true), "recoloured")
 

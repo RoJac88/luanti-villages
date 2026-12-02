@@ -33,6 +33,10 @@ def._doc_items_longdesc = "A villager out of work who claims an alchemist's stan
 	.. "it buys stone and logs and turns them into iron, flint, glass and gold."
 def.groups = table.copy(stand.groups or {})
 def.groups.container, def.groups.brewitem = nil, nil
+-- Mineclonia makes every node in group:brewing_stand a cleric's jobsite: its job search gave
+-- the thinkpad world's stand to a villager as a cleric, over the alchemist that held it
+-- (2026-12-02). The stand is in no such group.
+def.groups.brewing_stand = nil
 def.tiles = {}
 for i, tile in ipairs(stand.tiles or {}) do
 	def.tiles[i] = type(tile) == "string" and tile .. TINT or tile
