@@ -17,6 +17,7 @@ local builder_climb = dofile(core.get_modpath("living_villages") .. "/builder_cl
 local panic = dofile(core.get_modpath("living_villages") .. "/panic.lua")
 local game = dofile(core.get_modpath("living_villages") .. "/game.lua")
 local follower = dofile(core.get_modpath("living_villages") .. "/follower.lua")
+local tavern_spot = dofile(core.get_modpath("living_villages") .. "/tavern_spot.lua")
 local mineclonia_claims = dofile(core.get_modpath("living_villages") .. "/mineclonia_claims.lua")
 local mineclonia_village = dofile(core.get_modpath("living_villages") .. "/mineclonia_village.lua")
 -- core.register_entity requires the loading mod's own name-prefix context
@@ -923,6 +924,9 @@ core.register_on_mods_loaded(function()
 				follower.follow(self, dtime)
 				return false
 			end
+			-- A guest at its spot in the tavern stands still: Mineclonia's AI walked guests
+			-- about among the chairs and up onto the tables (tavern_spot.lua).
+			if tavern_spot.still(self) then return false end
 			-- A walk ended elsewhere (navigation's stop, a seat, the church) leaves
 			-- Mineclonia's navigation still bound for its cell.
 			follower.end_native(self)
