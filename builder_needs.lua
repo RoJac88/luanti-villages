@@ -271,7 +271,6 @@ end
 local BED_GROUP = "group:bed"
 local JUKEBOX = "mcl_jukebox:jukebox"
 local PULPIT = "living_villages:pulpit"
-local BELL = "mcl_bells:bell"
 -- find_nodes_in_area refuses an area over 4096000 nodes; slices along x stay well under.
 local SLICE = 32
 
@@ -299,7 +298,8 @@ function M.survey(core, bench, opts)
 	local minp = {x = bench.x - opts.radius, y = bench.y - opts.height, z = bench.z - opts.radius}
 	local maxp = {x = bench.x + opts.radius, y = bench.y + opts.height, z = bench.z + opts.radius}
 	local common = opts.common
-	local names = {BED_GROUP, JUKEBOX, PULPIT, BELL}
+	local names = {BED_GROUP, JUKEBOX, PULPIT}
+	for _, name in ipairs(common.BELLS) do names[#names + 1] = name end
 	local spread_of = {}
 	for building, spread in pairs(M.SPREAD) do
 		names[#names + 1] = spread.node
@@ -331,7 +331,7 @@ function M.survey(core, bench, opts)
 			table.insert(survey.civic.tavern, pos)
 		elseif name == PULPIT then
 			table.insert(survey.civic.church, pos)
-		elseif name == BELL then
+		elseif common.is_bell(name) then
 			table.insert(survey.civic.bell, pos)
 		elseif core.get_item_group(name, "bed") > 0 then
 			local meta = core.get_meta(pos)

@@ -28,10 +28,11 @@ minetest = {
 	log = function() end,
 	get_node_or_nil = function(pos) return {name = nodes[key(pos)] or "air"} end,
 	find_nodes_in_area = function(minp, maxp, names)
-		local found = {}
+		local found, wanted = {}, {}
+		for _, name in ipairs(names) do wanted[name] = true end
 		for k, name in pairs(nodes) do
 			local p = parse(k)
-			if name == names[1] and p.x >= minp.x and p.x <= maxp.x and p.y >= minp.y and p.y <= maxp.y
+			if wanted[name] and p.x >= minp.x and p.x <= maxp.x and p.y >= minp.y and p.y <= maxp.y
 				and p.z >= minp.z and p.z <= maxp.z then
 				table.insert(found, p)
 			end
@@ -132,6 +133,13 @@ nodes[key({x = 62, y = 14, z = 17})] = nil
 nodes[key({x = 50, y = 18, z = 0})] = "mcl_bells:bell"
 assert(bell.nearest_bell({_id = "x"}, {x = 0, y = 0, z = 0}), "a hillside bell is found")
 nodes[key({x = 50, y = 18, z = 0})] = nil
+-- Mineclonia's villages hang theirs from a ceiling, or a wall.
+for _, name in ipairs({"mcl_bells:bell_ceiling", "mcl_bells:bell_wall"}) do
+	nodes[key({x = 10, y = 5, z = 0})] = name
+	local hung = bell.nearest_bell({_id = "x" .. name}, {x = 0, y = 0, z = 0})
+	assert(hung and hung.x == 10, name .. " is a bell")
+	nodes[key({x = 10, y = 5, z = 0})] = nil
+end
 
 -- In the Bell stage a villager walks to a spot of its own near the bell, and
 -- villagers take different spots.

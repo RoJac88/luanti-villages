@@ -221,7 +221,7 @@ function M.new(options)
 		if not bell_pos or not get_node_or_nil then return nil, "bell_unknown" end
 		local node = get_node_or_nil(bell_pos)
 		if not node then return nil, "bell_unloaded" end
-		return node.name == "mcl_bells:bell"
+		return common.is_bell(node.name)
 	end
 
 	-- True once the walk is under way, "wait" while gopath cannot answer yet, false on
