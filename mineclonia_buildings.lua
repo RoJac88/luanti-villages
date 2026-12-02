@@ -190,6 +190,19 @@ local function lay_path(area, steps, entrance, floor)
 			end
 		end
 	end
+	-- The entrance stands at the floor, the foot of the steps. Lower ground there (a street a
+	-- node down: thinkpad world, 2026-12-02, the church's door 1.5 over the path) is filled
+	-- up first, so the walk from it is a step down at most.
+	local at = area.columns[hkey(entrance.x, entrance.z)]
+	if at and at.surface and at.surface < floor then
+		for y = at.surface, floor - 1 do
+			local pos = {x = entrance.x, y = y, z = entrance.z}
+			local name = core.get_node(pos).name
+			if y > at.surface or name == PATH then core.set_node(pos, {name = DIRT}) end
+		end
+		local top = {x = entrance.x, y = floor, z = entrance.z}
+		if sites.classify(core.get_node(top).name, group) ~= sites.BUILDING then core.set_node(top, {name = DIRT}) end
+	end
 	pave(entrance.x, floor, entrance.z)
 	for _, step in ipairs(steps) do
 		local column = area.columns[hkey(step.x, step.z)]
