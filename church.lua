@@ -324,21 +324,26 @@ local function walk(self, church, cell, pos)
 	return true
 end
 
--- Stay put, looking along (look_x, look_z). Vanilla clears the order on every
--- activity poll, so this is held each tick (tavern.lua). Mineclonia has no order:
--- its AI, which runs after do_custom, walked a cleric off its place by the pulpit
--- within seconds of each arrival (2026-12-02, day 112). There the flag keeps the
--- AI off the villager for the tick (init.lua, as tavern_spot.lua does for
--- guests), and the first tick there ends any walk of Mineclonia's under way.
-local function hold_still(self, look_x, look_z)
-	stop_walking(self)
-	face(self, look_x, look_z)
-	self.order = "stand"
+-- On Mineclonia the visit is this module's alone: Mineclonia's AI, which runs
+-- after do_custom and has no stand order, walked a cleric off its place by the
+-- pulpit within seconds of each arrival (2026-12-02, days 112 and 116). The flag
+-- keeps that AI off the villager for the tick (init.lua, as tavern_spot.lua does
+-- for guests), and the first tick of it ends any walk of Mineclonia's under way.
+local function keep_ai_off(self)
 	if not self._villages_church_was_still then
 		if self.cancel_navigation then self:cancel_navigation() end
 		if self.halt_in_tracks then self:halt_in_tracks() end
 	end
 	self._villages_church_still = true
+end
+
+-- Stay put, looking along (look_x, look_z). Vanilla clears the order on every
+-- activity poll, so this is held each tick (tavern.lua).
+local function hold_still(self, look_x, look_z)
+	stop_walking(self)
+	face(self, look_x, look_z)
+	self.order = "stand"
+	keep_ai_off(self)
 end
 
 -- Asleep in Mineclonia's bed: the cleric's stage begins at 5500, half an hour
@@ -699,6 +704,11 @@ local function install(def, shared_seat, installed_cleric)
 			local pos = self.object:get_pos()
 			if pos and socializing(self) then social(self, pos, attended) else unsocial(self) end
 		end
+		-- Mid-visit and not on a walk of the follower's (which init.lua already
+		-- keeps the AI off): waiting for a route, settling on its place, or there.
+		if self._villages_church and not (self._villages_follow and self.state == "gowp") then
+			keep_ai_off(self)
+		end
 		-- Vanilla's player scan (villager.lua stand_still) turns jumping off
 		-- while a player is within four nodes, which would leave a villager
 		-- someone is watching unable to climb a step on its way. Turn it back on
@@ -712,8 +722,8 @@ end
 
 return {
 	install = install,
-	-- On Mineclonia, whether its AI stays off the villager this tick: standing
-	-- at its place in church.
+	-- On Mineclonia, whether its AI stays off the villager this tick: on a
+	-- church visit, and not walking.
 	still = function(self) return self._villages_church_still == true end,
 	-- Exposed for tests.
 	cleric_stand = cleric_stand,

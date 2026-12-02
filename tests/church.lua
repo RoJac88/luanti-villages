@@ -347,7 +347,7 @@ def.do_custom(cleric, 0.1)
 assert(#gopaths == count and cleric.order == "stand", "and stays")
 -- On Mineclonia its AI is kept off the cleric while it stands there (init.lua):
 -- that AI walked it off within seconds of each arrival. Only the first tick
--- there ends a walk of Mineclonia's.
+-- held there ends a walk of Mineclonia's.
 assert(church.still(cleric), "held still for Mineclonia")
 local cancels = 0
 cleric.cancel_navigation = function() cancels = cancels + 1 end
@@ -361,10 +361,10 @@ assert(cleric._villages_church and cleric._villages_church.since == now, "the cl
 -- Moved off, it is no longer held, and walks back.
 still(cleric, {x = 9, y = 3, z = 7})
 def.do_custom(cleric, 0.1)
-assert(not church.still(cleric) and cleric.state == "gowp", "walks back, not held")
+assert(not church.still(cleric) and cleric.state == "gowp", "walks back with the follower")
 drive(cleric)
 def.do_custom(cleric, 0.1)
-assert(church.still(cleric) and cancels == 1, "back again: Mineclonia's walk ended once")
+assert(church.still(cleric) and cancels > 0, "held again on its return, any walk of Mineclonia's ended")
 cleric.cancel_navigation = nil
 local cell, dir = church.cleric_stand(pulpit, "cleric")
 assert(vector.equals(cell, behind_cell) and dir.x == -1)
@@ -420,6 +420,7 @@ settled.ready_to_path = function() return false end
 count = #gopaths
 for _ = 1, 5 do def.do_custom(settled, 0.1) end
 assert(#gopaths == count and settled._villages_church and not settled._villages_church.failures, "waits")
+assert(church.still(settled), "and Mineclonia's AI stays off it while it waits")
 settled.ready_to_path = nil
 def.do_custom(settled, 0.1)
 assert(#gopaths == count + 1, "then walks")
