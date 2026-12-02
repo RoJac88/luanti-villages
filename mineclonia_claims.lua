@@ -63,10 +63,24 @@ local function same(a, b)
 	return a and b and a.x == b.x and a.y == b.y and a.z == b.z
 end
 
-local function own_job_block(pos)
+-- Our roles' blocks and the profession each role has underneath (keeper.lua, cleric.lua,
+-- alchemist.lua, builder.lua, woodcutter.lua).
+M.ROLE_PROFESSION = {
+	["mcl_jukebox:jukebox"] = "butcher",
+	["living_villages:pulpit"] = "cleric",
+	["living_villages:alchemy_stand"] = "cleric",
+	["living_villages:builder_block"] = "mason",
+	["living_villages:chopping_block"] = "nitwit",
+}
+
+-- Whether `pos` is one of our roles' blocks, held by a villager of that role's profession.
+-- A pulpit Mineclonia's librarian took and lost stayed the jobsite of a villager with no
+-- profession at all (thinkpad world, 2026-12-02), which kept it out of labour.
+local function own_job_block(pos, profession)
 	local node = pos and core.get_node_or_nil(pos)
 	if not node then return false end
-	return node.name:sub(1, 16) == "living_villages:" or node.name == "mcl_jukebox:jukebox"
+	local wanted = M.ROLE_PROFESSION[node.name]
+	return wanted ~= nil and wanted == profession
 end
 
 local function mark(self, pos)
@@ -103,7 +117,7 @@ function M.sync(self, now)
 	-- Without a Mineclonia job, `_jobsite` stays if it is one of our roles' blocks, or if its
 	-- node is not loaded to tell (a keeper activated away from its jukebox).
 	local unseen = self._jobsite and not core.get_node_or_nil(self._jobsite)
-	if job or not (unseen or own_job_block(self._jobsite)) then
+	if job or not (unseen or own_job_block(self._jobsite, self._profession)) then
 		changed = mirror(self, "_jobsite", job) or changed
 	end
 	now = now or core.get_gametime()
@@ -132,7 +146,7 @@ end
 -- pulpit, the bench...), which Mineclonia's job search must leave alone: a keeper is a
 -- butcher underneath, and would walk off to claim a free smoker.
 function M.holds_own_job(self)
-	return self._job_site == nil and own_job_block(self._jobsite)
+	return self._job_site == nil and own_job_block(self._jobsite, self._profession)
 end
 
 -- Lets the bed ("bed") or job block ("jobsite") go through Mineclonia; true if it had one.
@@ -149,11 +163,11 @@ function M.release(self, kind, reason)
 end
 
 -- The `_jobsite` among the fields `without_copies` took off, if it is one of our roles' blocks.
-local function kept_job(kept)
+local function kept_job(kept, profession)
 	for i, field in ipairs(M.UNSAVED) do
 		if field == "_jobsite" then
 			local pos = kept[i]
-			return own_job_block(pos) and {x = pos.x, y = pos.y, z = pos.z} or nil
+			return own_job_block(pos, profession) and {x = pos.x, y = pos.y, z = pos.z} or nil
 		end
 	end
 end
@@ -174,7 +188,7 @@ function M.without_copies(self, save)
 	if trades ~= nil and type(trades) ~= "table" then self._trades = nil else trades = nil end
 	local unemployed = self._profession == "unemployed"
 	if unemployed then self._profession = nil end
-	local own = not self._job_site and kept_job(kept) or nil
+	local own = not self._job_site and kept_job(kept, self._profession) or nil
 	if own then self._villages_own_job = own end
 	local data = save(self)
 	if own then self._villages_own_job = nil end

@@ -18,6 +18,10 @@ minetest.registered_nodes = {["mcl_lectern:lectern"] = {
 minetest.log = function() end
 minetest.register_node = function(name, def) nodes[name] = def end
 minetest.register_craft = function(def) crafts[#crafts + 1] = def end
+local lbms = {}
+minetest.register_lbm = function(def) lbms[#lbms + 1] = def end
+minetest.pos_to_string = function(p) return p.x .. "," .. p.y .. "," .. p.z end
+minetest.get_node = function() return {name = "living_villages:pulpit"} end
 dofile("pulpit.lua")
 
 local lectern, pulpit = minetest.registered_nodes["mcl_lectern:lectern"], nodes["living_villages:pulpit"]
@@ -36,6 +40,22 @@ assert(lectern.groups.handy == 1, "groups table must not be shared with the lect
 local craft = crafts[1]
 assert(craft.output == "living_villages:pulpit" and craft.type == "shapeless")
 assert(craft.recipe[1] == "mcl_lectern:lectern" and craft.recipe[2] == "mcl_wool:purple_carpet")
+
+-- A librarian's POI already on a pulpit is dropped as it loads; none is fine, and so is VoxeLibre.
+local lbm = lbms[1]
+assert(lbm and lbm.run_at_every_load and lbm.nodenames[1] == "living_villages:pulpit"
+	and lbm.nodenames[2] == "living_villages:alchemy_stand")
+lbm.action({x = 1, y = 2, z = 3})
+local removed
+mcl_villages = {
+	get_poi = function(pos) return pos.x == 1 and {id = 7, data = "mcl_villages:librarian"} or nil end,
+	remove_poi = function(id) removed = id end,
+}
+lbm.action({x = 0, y = 0, z = 0})
+assert(removed == nil, "no POI there")
+lbm.action({x = 1, y = 2, z = 3})
+assert(removed == 7, "the librarian's POI is gone")
+mcl_villages = nil
 
 -- Without a lectern the mod still loads.
 nodes = {}
