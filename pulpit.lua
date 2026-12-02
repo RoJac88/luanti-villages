@@ -19,6 +19,9 @@ pulpit._doc_items_longdesc = "A pulpit stands in a church, where villagers gathe
 pulpit._doc_items_usagehelp = nil
 pulpit.tiles = {"living_villages_pulpit.png"}
 pulpit.drops = "living_villages:pulpit"
+-- Mineclonia makes every node in group:lectern a librarian's jobsite, and a librarian took
+-- the church's pulpit (thinkpad world, 2026-12-02): the pulpit is in no such group.
+pulpit.groups.lectern = nil
 core.register_node("living_villages:pulpit", pulpit)
 
 core.register_craft({
