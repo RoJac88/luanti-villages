@@ -60,7 +60,7 @@ local ROOF_REACH = 32
 -- The social stage (#327) keeps villagers within this many nodes of the pulpit.
 local SOCIAL_RADIUS = 12
 local FIELDS = {"_villages_church", "_villages_church_skipped", "_villages_church_checked",
-	"_villages_social", "_villages_wander_anchor"}
+	"_villages_social", "_villages_wander_anchor", "_villages_church_still", "_villages_church_was_still"}
 
 local standing = {}
 local seat
@@ -325,11 +325,26 @@ local function walk(self, church, cell, pos)
 end
 
 -- Stay put, looking along (look_x, look_z). Vanilla clears the order on every
--- activity poll, so this is held each tick (tavern.lua).
+-- activity poll, so this is held each tick (tavern.lua). Mineclonia has no order:
+-- its AI, which runs after do_custom, walked a cleric off its place by the pulpit
+-- within seconds of each arrival (2026-12-02, day 112). There the flag keeps the
+-- AI off the villager for the tick (init.lua, as tavern_spot.lua does for
+-- guests), and the first tick there ends any walk of Mineclonia's under way.
 local function hold_still(self, look_x, look_z)
 	stop_walking(self)
 	face(self, look_x, look_z)
 	self.order = "stand"
+	if not self._villages_church_was_still then
+		if self.cancel_navigation then self:cancel_navigation() end
+		if self.halt_in_tracks then self:halt_in_tracks() end
+	end
+	self._villages_church_still = true
+end
+
+-- Asleep in Mineclonia's bed: the cleric's stage begins at 5500, half an hour
+-- before Mineclonia wakes its villagers.
+local function asleep(self)
+	return self._villager_sleeping == true or self._sleeping_pose == true
 end
 
 -- How long the walk to the church may take from where the villager is now.
@@ -526,7 +541,8 @@ local function conduct(self, pulpit)
 	if not pos then return end
 	-- There: the follower arrives on the cell itself.
 	if standing_on_level(self, pos, cell) and near(pos, cell, 0.3) then
-		church.failures = nil
+		-- A walk back after something moves it off its place is timed afresh.
+		church.failures, church.since = nil, now()
 		return hold_still(self, dir.x, dir.z)
 	end
 	local walking = walk_inside(self, church, pos)
@@ -578,7 +594,7 @@ local function join(self, pos)
 	hold_place(self, church.place)
 	local place = church.place
 	if near(pos, place, AT_PLACE) and standing_on_level(self, pos, place) then
-		church.failures = nil
+		church.failures, church.since = nil, now()
 		return hold_still(self, church.pulpit.x - place.x, church.pulpit.z - place.z)
 	end
 	if not walk(self, church, place, pos) then return leave(self) end
@@ -646,6 +662,7 @@ local function install(def, shared_seat, installed_cleric)
 	end
 
 	def.do_custom = function(self, dtime)
+		self._villages_church_was_still, self._villages_church_still = self._villages_church_still, nil
 		local role, pulpit = role_now(self)
 		-- The church this villager attended, for the social stage after a seated leave.
 		local attended = self._villages_church and self._villages_church.pulpit
@@ -662,9 +679,9 @@ local function install(def, shared_seat, installed_cleric)
 		local result = original_custom(self, dtime)
 		if result == false then return result end
 		-- Someone is trading with it: vanilla has stopped it (villager.lua
-		-- on_rightclick) and it stays stopped. The visit waits, and the time
-		-- spent does not count against its walk.
-		if role and trading(self) then
+		-- on_rightclick) and it stays stopped. Or it is still asleep. The visit
+		-- waits, and the time spent does not count against its walk.
+		if role and (trading(self) or asleep(self)) then
 			local church = self._villages_church
 			if church then
 				church.since = church.since + dtime
@@ -695,6 +712,9 @@ end
 
 return {
 	install = install,
+	-- On Mineclonia, whether its AI stays off the villager this tick: standing
+	-- at its place in church.
+	still = function(self) return self._villages_church_still == true end,
 	-- Exposed for tests.
 	cleric_stand = cleric_stand,
 	back_places = back_places,
