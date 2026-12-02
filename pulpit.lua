@@ -24,6 +24,23 @@ pulpit.drops = "living_villages:pulpit"
 pulpit.groups.lectern = nil
 core.register_node("living_villages:pulpit", pulpit)
 
+-- A pulpit placed while it was still in the group may carry a librarian's point of interest
+-- (mcl_villages), which Mineclonia only checks near a player: dropped as the pulpit loads, so
+-- the librarian holding it gives it up (its validate_job_sites finds no POI).
+core.register_lbm({
+	name = "living_villages:pulpit_no_poi",
+	nodenames = {"living_villages:pulpit"},
+	run_at_every_load = true,
+	action = function(pos)
+		local villages = rawget(_G, "mcl_villages")
+		local poi = villages and villages.get_poi and villages.get_poi(pos)
+		if not poi then return end
+		villages.remove_poi(poi.id)
+		core.log("action", string.format("[living_villages] the pulpit at %s is no %s",
+			core.pos_to_string(pos), tostring(poi.data)))
+	end,
+})
+
 core.register_craft({
 	type = "shapeless",
 	output = "living_villages:pulpit",
