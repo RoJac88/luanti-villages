@@ -54,7 +54,7 @@ claims.sync(v)
 assert(v._jobsite == nil and mark(job2) == "other")
 
 -- One of the mod's role blocks stays while Mineclonia gives no job, and goes when it gives one.
-v._jobsite = {x = 9, y = 0, z = 0}
+v._jobsite, v._profession = {x = 9, y = 0, z = 0}, "butcher"
 claims.sync(v)
 assert(v._jobsite and v._jobsite.x == 9, "the jukebox stays")
 v._job_site = {x = 5, y = 0, z = 0}
@@ -88,7 +88,8 @@ local fresh = {_home = {x = 1, y = 0, z = 0}}
 claims.sync(fresh)
 assert(fresh._bed == nil)
 -- Mineclonia's job search stays off a villager on one of our roles, not off one on its own job.
-assert(claims.holds_own_job({_jobsite = jukebox}))
+assert(claims.holds_own_job({_jobsite = jukebox, _profession = "butcher"}))
+assert(not claims.holds_own_job({_jobsite = jukebox}), "not with no profession")
 assert(not claims.holds_own_job({_jobsite = job, _job_site = job}))
 assert(not claims.holds_own_job({}))
 -- Mineclonia's upgrade test also fires on VoxeLibre-shaped trades, the trade tier and
@@ -121,18 +122,35 @@ end
 -- A job block of one of our roles is saved under our name and put back on activation; a
 -- Mineclonia job block is Mineclonia's to save.
 do
-	local keeper = {_id = "k2", _jobsite = jukebox}
+	local keeper = {_id = "k2", _jobsite = jukebox, _profession = "butcher"}
 	local saved
 	claims.without_copies(keeper, function(self) saved = {jobsite = self._jobsite, own = self._villages_own_job} end)
 	assert(saved.jobsite == nil and saved.own and saved.own.x == 9)
 	assert(keeper._villages_own_job == nil and keeper._jobsite == jukebox, "the live villager unchanged")
-	local loaded = {_id = "k2", _villages_own_job = saved.own}
+	local loaded = {_id = "k2", _villages_own_job = saved.own, _profession = "butcher"}
 	claims.activate(loaded)
 	assert(loaded._jobsite and loaded._jobsite.x == 9 and loaded._villages_own_job == nil)
 	assert(claims.holds_own_job(loaded), "Mineclonia's job search stays off it after a restart")
 	local smith = {_id = "s2", _job_site = job, _jobsite = job}
 	claims.without_copies(smith, function(self) saved = {own = self._villages_own_job} end)
 	assert(saved.own == nil)
+end
+
+-- A pulpit Mineclonia's librarian took and lost: one with no profession lets it go, and its
+-- mark with it, while the cleric keeps its own.
+do
+	local pulpit = {x = 20, y = 0, z = 0}
+	nodes[key(pulpit)] = "living_villages:pulpit"
+	metas[key(pulpit)] = {villager = "lib"}
+	local lib = {_id = "lib", _jobsite = {x = 20, y = 0, z = 0}}
+	claims.sync(lib)
+	assert(lib._jobsite == nil and mark(pulpit) == "", "no profession, no pulpit")
+	local cleric = {_id = "cl", _profession = "cleric", _jobsite = {x = 20, y = 0, z = 0}}
+	claims.sync(cleric)
+	assert(cleric._jobsite and mark(pulpit) == "cl", "the cleric keeps it")
+	local saved
+	claims.without_copies(lib, function(self) saved = self._villages_own_job end)
+	assert(saved == nil)
 end
 
 -- Activated with its jukebox in a block not loaded: the jukebox is kept, not cleared.
