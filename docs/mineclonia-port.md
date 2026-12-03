@@ -375,6 +375,10 @@ tavern stands within 20 of the bell having replaced a house, both buildings' doo
 `mineclonia_layout.rotate` puts them, every house is standing whole or gone whole, the butcher
 replaced nothing, both have a path to a street, and every villager has a bed.
 
+The `stall` scenario (`run.sh --scenario stall`) finds a spot for a market stall, puts it up with
+Mineclonia's tables and item frames and packs it away. It passes when both frames show their
+item and packing leaves air, no dropped items and no display entities.
+
 ## Quick load check
 
 ```sh

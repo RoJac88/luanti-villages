@@ -4,10 +4,11 @@
 # the item names the mod uses that Mineclonia lacks after its aliases. Prints the run's log
 # and exits 0 on PASS.
 #
-#   tools/lv_mineclonia/run.sh [--seconds N] [--mod-dir PATH] [--scenario place]
+#   tools/lv_mineclonia/run.sh [--seconds N] [--mod-dir PATH] [--scenario place|stall]
 #
 # --scenario place builds a village round a bell instead and checks that our tavern and butcher
-# are placed in it (mod/lv_mineclonia/place.lua).
+# are placed in it (mod/lv_mineclonia/place.lua). --scenario stall puts up a market stall and
+# packs it away (mod/lv_mineclonia/stall.lua).
 #
 # Environment: LUANTI (server binary), LUANTI_USER (user directory holding mods/mcl_decor and
 # games/mineclonia; found through git by default), LV_MCL_COZY (mcl_cozy, which mcl_decor

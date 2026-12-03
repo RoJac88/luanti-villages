@@ -50,6 +50,11 @@ function props.new(options)
 	-- like somebody else's, so the stall failed and left it standing.
 	local resolve = options.resolve or function(name) return name end
 	local TABLE, FRAME = resolve(TABLE_NAME), resolve(FRAME_NAME)
+	-- Mineclonia calls vector methods on the position it is given (update_comparators'
+	-- pos:add), which a plain {x, y, z} does not have.
+	local function frame_vector(pos)
+		return vector.new(pos.x, pos.y, pos.z)
+	end
 
 	local api = {}
 	local now = options.now or function()
@@ -154,7 +159,7 @@ function props.new(options)
 		local remaining = inv:get_stack("main", 1)
 		if remaining and not remaining:is_empty() then return false end
 
-		local removed_display = pcall(itemframes.remove_entity, pos)
+		local removed_display = pcall(itemframes.remove_entity, frame_vector(pos))
 		if not removed_display then return false end
 		if not tagged_frame(pos, token, owner, day, index, table_pos) then
 			return world.get_node_or_nil(pos) ~= nil
@@ -551,7 +556,7 @@ function props.new(options)
 				if not stack or stack:get_name() ~= items[index] or stack:get_count() ~= 1 then
 					error("frame inventory write failed")
 				end
-				local display = itemframes.update_entity(pos)
+				local display = itemframes.update_entity(frame_vector(pos))
 				if not display or not owned(pos, token, owner, day, "frame_" .. index, FRAME, layout.tables[index]) then
 					error("frame display failed")
 				end
