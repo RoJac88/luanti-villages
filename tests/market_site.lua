@@ -252,7 +252,11 @@ local function options(angle, radius, clock, calls)
 		random = function(low, high)
 			if calls then calls.count = calls.count + 1 end
 			if high == 35999 then return angle end
-			if high == 1200 then return radius end
+			if type(radius) == "table" then
+				assert(low == radius[high].low, "each ring samples from where the one before ended")
+				return radius[high].value
+			end
+			if high == 1200 or high == 1600 or high == 2000 then return radius end
 			error("unexpected random range")
 		end,
 		now = function() return clock.value end,
@@ -273,7 +277,7 @@ assert(site.valid(first_reservation.layout, first_reservation), "active reservat
 -- have reversed outward directions and identical exclusive/clearance columns.
 local random_calls = {count = 0}
 local opposite = site.begin_search({x = 22, y = 1, z = 10}, "seller-b", options(18000, 600, clock, random_calls))
-local steps = site.MAX_CANDIDATES / site.CANDIDATES_PER_STEP
+local steps = site.MAX_SAMPLES / site.CANDIDATES_PER_STEP
 for step = 1, steps do
 	local calls_before = random_calls.count
 	local result = site.step_search(opposite)
@@ -281,8 +285,8 @@ for step = 1, steps do
 	assert(random_calls.count - calls_before <= 8, "a step generates no more than four horizontal candidates")
 	if step < steps then assert(result == "pending", "conflicting search remains pending") end
 end
-assert(site.step_search(opposite) == "exhausted", "conflicting opposite-facing stall exhausts at MAX_CANDIDATES")
-assert(opposite.sampled == site.MAX_CANDIDATES, "search samples no more than MAX_CANDIDATES horizontal candidates")
+assert(site.step_search(opposite) == "exhausted", "conflicting opposite-facing stall exhausts at MAX_SAMPLES")
+assert(opposite.sampled == site.MAX_SAMPLES, "search samples no more than MAX_SAMPLES horizontal candidates")
 assert(site.reasons(opposite):find("taken", 1, true), "the turned-down reasons are counted")
 assert(site.release(first_reservation), "release frees the first reservation")
 local after_release = site.begin_search({x = 22, y = 1, z = 10}, "seller-b", options(18000, 600, clock))
@@ -337,12 +341,45 @@ world[key(expiry_reservation.layout.frames[1])] = "test:stone"
 expect_invalid(expiry_reservation.layout, expiry_reservation, "destination_not_air")
 assert(site.release(expiry_reservation), "arrival failure can release its lease")
 
--- The rounded, completed table-pair midpoint must still fit the 4–12 range.
+-- The rounded, completed table-pair midpoint must fit its ring, so this one, just past
+-- twelve, waits for the second; and the last ring ends at twenty.
+local function search_all(search)
+	local result, reservation
+	repeat result, reservation = site.step_search(search) until result ~= "pending"
+	return result, reservation
+end
+reset()
+for x = -20, 45 do
+	for z = -20, 45 do world[key({x = x, y = 0, z = z})] = "test:stone" end
+end
 local edge = site.begin_search({x = 10, y = 1, z = 10}, "edge", options(0, 1200, clock))
-assert(site.step_search(edge) == "pending", "out-of-range rounded midpoint is rejected")
-for _ = 1, site.MAX_CANDIDATES / site.CANDIDATES_PER_STEP - 2 do assert(site.step_search(edge) == "pending", "edge samples remain bounded") end
-assert(site.step_search(edge) == "exhausted" and edge.sampled == site.MAX_CANDIDATES,
-	"rounded midpoint outside twelve nodes never reserves")
+local edge_status, edge_reservation = search_all(edge)
+assert(edge_status == "found" and edge.sampled == site.MAX_CANDIDATES + 1,
+	"a midpoint past twelve nodes is taken only in the second ring")
+assert(site.release(edge_reservation))
+local far = site.begin_search({x = 10, y = 1, z = 10}, "far", options(0, 2000, clock))
+assert(search_all(far) == "exhausted" and far.sampled == site.MAX_SAMPLES,
+	"a midpoint past twenty nodes never reserves")
+
+-- A village with flat ground only farther out: the second ring, then the third.
+local rings = {
+	[1200] = {low = 400, value = 600}, [1600] = {low = 1200, value = 1400}, [2000] = {low = 1600, value = 1800},
+}
+local function flat_from(first_x)
+	reset()
+	for k in pairs(world) do world[k] = nil end
+	for x = first_x, 45 do
+		for z = -20, 45 do world[key({x = x, y = 0, z = z})] = "test:stone" end
+	end
+end
+for ring, first_x in ipairs({-20, 21, 25}) do
+	flat_from(first_x)
+	local search = site.begin_search({x = 10, y = 1, z = 10}, "ring", options(0, rings, clock))
+	local found, reservation = search_all(search)
+	assert(found == "found" and search.sampled == (ring - 1) * site.MAX_CANDIDATES + 1,
+		"the nearest ring with room is taken: " .. ring)
+	assert(site.release(reservation))
+end
 
 -- The site module must only read the map; it never edits, emerges, or routes.
 assert(forbidden_calls.writes == 0 and forbidden_calls.emerges == 0 and forbidden_calls.paths == 0,
