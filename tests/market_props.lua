@@ -1178,4 +1178,28 @@ callback_action("abm")({x = 201, y = 0, z = 0})
 assert(world_nodes["200:0:0"].name == table_name and world_nodes["201:0:0"].name == frame_name
 	and owner_checks == 0, "untagged furniture survives without owner validation")
 
+-- Mineclonia: table_wooden is an alias of table_oak, so the map gives table_oak back.
+do
+	local oak = "mcl_decor:table_oak"
+	local aliased = reset({resolve = function(name) return name == table_name and oak or name end})
+	local real_add = minetest.add_node
+	minetest.add_node = function(pos, node)
+		return real_add(pos, {name = node.name == table_name and oak or node.name, param2 = node.param2})
+	end
+	local aliased_layout = layout(300)
+	local aliased_stall, aliased_error = aliased.setup(aliased_layout, "villager-a", 17, {"test:apple", "test:carrot"},
+		fixture_reservation(aliased_layout, "villager-a"))
+	assert(aliased_stall, aliased_error)
+	assert(count_nodes(oak) == 2 and count_nodes(frame_name) == 2, "an aliased table counts as the stall's own")
+	-- With no live session the orphan check takes the stall's own props down again.
+	for index = 1, 2 do
+		callback_action("abm")(aliased_layout.frames[index])
+		callback_action("abm")(aliased_layout.tables[index])
+	end
+	assert(count_nodes(oak) == 0 and count_nodes(frame_name) == 0, "aliased props pack away")
+	local abm_names = registered_abms[1].nodenames
+	assert(abm_names[1] == oak, "the orphan check watches the real name")
+	minetest.add_node = real_add
+end
+
 print("market props setup, packing and rollback tests passed")

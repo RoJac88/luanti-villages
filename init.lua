@@ -44,7 +44,7 @@ local meal = dofile(core.get_modpath("living_villages") .. "/meal.lua")
 -- this mod's normal-load registration context is active. Bell and market share it.
 local market_site = dofile(core.get_modpath("living_villages") .. "/market_site.lua")
 local market_props = dofile(core.get_modpath("living_villages") .. "/market_props.lua").new({
-	site = market_site, storage = path_storage, common = common,
+	site = market_site, storage = path_storage, common = common, resolve = game.resolve,
 })
 local market = dofile(core.get_modpath("living_villages") .. "/market.lua")
 -- Registers the abandoned-composter ABM, likewise.
