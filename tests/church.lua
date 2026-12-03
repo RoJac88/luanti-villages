@@ -451,6 +451,28 @@ sleeper._sleeping_pose = nil
 def.do_custom(sleeper, 0.1)
 assert(sleeper._villages_church and sleeper._villages_church.since == now and #gopaths == count + 1,
 	"walks once awake, timed from then")
+
+-- Standing on the ground in Mineclonia, a villager's velocity reads -1.58
+-- straight down; its collision result says it is on the ground. That is not a
+-- fall: it walks in, and once at its place it is there.
+local grounded = cleric_named("grounded", at(start))
+grounded.object:set_velocity({x = 0, y = -1.58, z = 0})
+grounded._moveresult = {touching_ground = true}
+def.do_custom(grounded, 0.1)
+assert(grounded.state == "gowp" and grounded._villages_follow, "walks in, not waiting out a fall")
+drive(grounded)
+grounded.object:set_velocity({x = 0, y = -1.58, z = 0})
+def.do_custom(grounded, 0.1)
+assert(grounded.order == "stand" and church.still(grounded), "there at its place")
+-- Off the ground by its collision result, it is mid-jump, whatever it reads.
+grounded._moveresult = {touching_ground = false}
+still(grounded, {x = 9, y = 3, z = 7})
+def.do_custom(grounded, 0.1)
+assert(grounded.state == "stand" and not grounded._villages_follow, "waits for the landing")
+grounded._moveresult = {touching_ground = true}
+def.do_custom(grounded, 0.1)
+assert(grounded.state == "gowp", "then walks")
+metas[key(pulpit)] = {villager = "cleric"}
 metas[key(pulpit)] = {villager = "cleric"}
 
 -- A cleric with no pulpit of its own sits with the others during the service.
@@ -834,5 +856,27 @@ local west = villager("west", {x = -80, y = 1.51, z = 6})
 west._bed = {x = -80, y = 2, z = 6}
 def.do_custom(west, 0.1)
 assert(west._villages_church and vector.equals(west._villages_church.pulpit, pulpit), "the village's church")
+
+-- On Mineclonia a walk ends as near its cell as Mineclonia's navigation goes,
+-- within 0.8 of it (follower.lua): a cleric 0.6 off its cell is there, and is not
+-- sent to walk it again (day 124: it walked the cell again every few seconds
+-- until its time ran out).
+mobs_mc = {villager_base = {}}
+local mcl_church = dofile("church.lua")
+mobs_mc = nil
+local mcl_def = setmetatable({on_activate = function() end, do_custom = function() end,
+	get_staticdata = function() return {} end}, {__index = def})
+mcl_church.install(mcl_def, seat)
+metas[key(pulpit)] = {villager = "offset"}
+local offset = cleric_named("offset", {x = behind_cell.x + 0.6, y = behind_cell.y - 0.49, z = behind_cell.z})
+setmetatable(offset, {__index = mcl_def})
+offset._moveresult = {touching_ground = true}
+time = 6000 / 24000
+count = #gopaths
+mcl_def.do_custom(offset, 0.1)
+assert(offset.state == "stand" and offset.order == "stand" and mcl_church.still(offset), "there, 0.6 off its cell")
+assert(offset._villages_church.since == now and #gopaths == count, "and not walking it again")
+time = 8000 / 24000
+metas[key(pulpit)] = {villager = "cleric"}
 
 print("ok")

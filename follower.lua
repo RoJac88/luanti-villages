@@ -518,4 +518,11 @@ function follower.install(def)
 end
 
 follower.follow = follow
+-- How near its final cell a finished walk leaves the villager: Mineclonia's
+-- navigation stops within NATIVE_REACH of it; this module's own walk ends on
+-- the cell itself (nil).
+function follower.arrival_reach()
+	return game.mineclonia and NATIVE_REACH or nil
+end
+
 return follower
