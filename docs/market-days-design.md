@@ -120,8 +120,9 @@ or other existing nodes to place props. No writes to the ground layer.
 
 Initial search defaults:
 
-* Table-pair midpoint 4–12 nodes horizontally from the bell's ground center.
-  The surrounding clearance may extend up to 14 nodes from that center.
+* Table-pair midpoint 4–12 nodes horizontally from the bell's ground center; with no
+  room there, out to 16, then out to 20 (bumpy Mineclonia villages).
+  The surrounding clearance may extend 2 nodes past that.
 * Try bell-center height and one node above/below, using actual standing
   positions from the existing cell helpers. Reject unsupported/uneven patches;
   do not require support for every slab or stair configuration.

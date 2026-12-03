@@ -18,7 +18,15 @@ local AIR = "air"
 local MAX_CANDIDATES = 144
 local CANDIDATES_PER_STEP = 4
 local HEIGHTS = {0, 1, -1, 2, -2, 3, -3}
+-- Nearest first: a ring is tried only when MAX_CANDIDATES samples of the one before
+-- found nothing. A Mineclonia village keeps the slope it was built on, and one had a
+-- single spot within 12 of its bell, never found (2026-12-03: 296 refusals, no stall).
+-- The last ring ends where shoppers do: they stay within 14 of the bell (bell.lua's
+-- GATHER_RADIUS), and a stall serves those within 6 of its seller (market_stall.lua).
+local MIN_DISTANCE = 4
+local RINGS = {12, 16, 20}
 site.MAX_CANDIDATES, site.CANDIDATES_PER_STEP = MAX_CANDIDATES, CANDIDATES_PER_STEP
+site.MAX_SAMPLES = MAX_CANDIDATES * #RINGS
 local RESERVATION_SECONDS = 10
 local reservations = {}
 local next_token = 0
@@ -233,20 +241,20 @@ local function random_value(options, low, high)
 	return random(low, high)
 end
 
-local function sample_offset(options)
+local function sample_offset(options, inner, outer)
 	-- Sampling is one bounded horizontal candidate, even if rounding puts it
 	-- just outside the permitted radius.
 	local angle = random_value(options, 0, 35999) / 100
-	local radius = random_value(options, 400, 1200) / 100
+	local radius = random_value(options, inner * 100, outer * 100) / 100
 	local radians = angle * math.pi / 180
 	local dx = math.floor(math.cos(radians) * radius + 0.5)
 	local dz = math.floor(math.sin(radians) * radius + 0.5)
 	local distance = math.sqrt(dx * dx + dz * dz)
-	if distance < 4 or distance > 12 then return nil end
+	if distance < MIN_DISTANCE or distance > outer then return nil end
 	return dx, dz
 end
 
-local function candidate_layout(center, dx, dz, y)
+local function candidate_layout(center, dx, dz, y, outer)
 	local outward
 	if math.abs(dx) >= math.abs(dz) then
 		outward = {x = dx >= 0 and 1 or -1, z = 0}
@@ -261,7 +269,7 @@ local function candidate_layout(center, dx, dz, y)
 	if not layout then return nil end
 	local mx, mz = layout.midpoint.x - center.x, layout.midpoint.z - center.z
 	local distance = math.sqrt(mx * mx + mz * mz)
-	if distance < 4 or distance > 12 then return nil end
+	if distance < MIN_DISTANCE or distance > outer then return nil end
 	return layout
 end
 
@@ -329,13 +337,15 @@ function site.step_search(search)
 	end
 	if search.exhausted then return "exhausted" end
 	local examined = 0
-	while examined < CANDIDATES_PER_STEP and search.sampled < MAX_CANDIDATES do
+	while examined < CANDIDATES_PER_STEP and search.sampled < site.MAX_SAMPLES do
+		local ring = math.floor(search.sampled / MAX_CANDIDATES) + 1
+		local inner, outer = RINGS[ring - 1] or MIN_DISTANCE, RINGS[ring]
 		search.sampled = search.sampled + 1
 		examined = examined + 1
-		local dx, dz = sample_offset(search.options)
+		local dx, dz = sample_offset(search.options, inner, outer)
 		if dx then
 			for _, height in ipairs(HEIGHTS) do
-				local layout = candidate_layout(search.center, dx, dz, search.center.y + height)
+				local layout = candidate_layout(search.center, dx, dz, search.center.y + height, outer)
 				local reservation, reason
 				if layout then
 					reservation, reason = reserve(search, layout)
@@ -350,7 +360,7 @@ function site.step_search(search)
 			note(search, "out_of_range")
 		end
 	end
-	if search.sampled >= MAX_CANDIDATES then
+	if search.sampled >= site.MAX_SAMPLES then
 		search.exhausted = true
 		return "exhausted"
 	end
