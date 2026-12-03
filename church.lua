@@ -555,8 +555,10 @@ local function conduct(self, pulpit)
 	end
 	local pos = self.object:get_pos()
 	if not pos then return end
-	-- There: the follower arrives on the cell itself.
-	if standing_on_level(self, pos, cell) and near(pos, cell, 0.3) then
+	-- There: the follower arrives on the cell itself, or on Mineclonia as near
+	-- as its navigation goes (day 124: the cleric, 0.3 to 0.8 off its cell,
+	-- walked that cell again every few seconds until its time ran out).
+	if standing_on_level(self, pos, cell) and near(pos, cell, follower.arrival_reach() or 0.3) then
 		-- A walk back after something moves it off its place is timed afresh.
 		church.failures, church.since = nil, now()
 		return hold_still(self, dir.x, dir.z)

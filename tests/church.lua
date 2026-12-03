@@ -857,4 +857,26 @@ west._bed = {x = -80, y = 2, z = 6}
 def.do_custom(west, 0.1)
 assert(west._villages_church and vector.equals(west._villages_church.pulpit, pulpit), "the village's church")
 
+-- On Mineclonia a walk ends as near its cell as Mineclonia's navigation goes,
+-- within 0.8 of it (follower.lua): a cleric 0.6 off its cell is there, and is not
+-- sent to walk it again (day 124: it walked the cell again every few seconds
+-- until its time ran out).
+mobs_mc = {villager_base = {}}
+local mcl_church = dofile("church.lua")
+mobs_mc = nil
+local mcl_def = setmetatable({on_activate = function() end, do_custom = function() end,
+	get_staticdata = function() return {} end}, {__index = def})
+mcl_church.install(mcl_def, seat)
+metas[key(pulpit)] = {villager = "offset"}
+local offset = cleric_named("offset", {x = behind_cell.x + 0.6, y = behind_cell.y - 0.49, z = behind_cell.z})
+setmetatable(offset, {__index = mcl_def})
+offset._moveresult = {touching_ground = true}
+time = 6000 / 24000
+count = #gopaths
+mcl_def.do_custom(offset, 0.1)
+assert(offset.state == "stand" and offset.order == "stand" and mcl_church.still(offset), "there, 0.6 off its cell")
+assert(offset._villages_church.since == now and #gopaths == count, "and not walking it again")
+time = 8000 / 24000
+metas[key(pulpit)] = {villager = "cleric"}
+
 print("ok")
