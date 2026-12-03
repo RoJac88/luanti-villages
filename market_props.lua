@@ -3,8 +3,8 @@ local core = minetest
 
 local props = {}
 local VERSION = 1
-local TABLE = "mcl_decor:table_wooden"
-local FRAME = "mcl_itemframes:invisible_frame"
+local TABLE_NAME = "mcl_decor:table_wooden"
+local FRAME_NAME = "mcl_itemframes:invisible_frame"
 local PREFIX = "living_villages:market_"
 local COUNTER_KEY = "market_props_token_counter"
 local TOUCH_KEY = "player_touched"
@@ -45,6 +45,11 @@ function props.new(options)
 	local storage = options.storage or world.get_mod_storage()
 	local itemframes = options.itemframes or mcl_itemframes
 	local make_stack = options.itemstack or ItemStack
+	-- A node read back from the map has its real name, and on Mineclonia table_wooden is an
+	-- alias of table_oak (game.resolve): compared unresolved, every table just placed looked
+	-- like somebody else's, so the stall failed and left it standing.
+	local resolve = options.resolve or function(name) return name end
+	local TABLE, FRAME = resolve(TABLE_NAME), resolve(FRAME_NAME)
 
 	local api = {}
 	local now = options.now or function()
