@@ -63,7 +63,34 @@ template's `twin/` folder holds:
 | `mobs.lua` | Every mob there. Villagers keep their `_id`, profession, trade tier, bed, job block and every `_villages_*` field; other mobs keep their name and place |
 | `twin.json` | The box, the ground's height, and how much was saved |
 
-The rebuild in Mineclonia is the next step and is not written yet.
+`tools/lv_twin/build.sh` rebuilds that village in a flat Mineclonia world, headless, and
+packs it as a template (`LVTwin-<seed>.tar`). It places every block, puts back each chest's
+contents and marks, and adds the same villagers and animals in the same places. Each
+villager claims its saved bed, workplace and the bell through Mineclonia's own claim
+functions, so Mineclonia records them. Our own roles (keeper, builder, alchemist,
+woodcutter) keep their flags and their block.
+
+```sh
+tools/lv_town/build.sh --seed 1          # the VoxeLibre village, with twin/
+tools/lv_twin/build.sh                   # about 3 minutes; LV_TOWN_WORK must match
+```
+
+It prints, and writes to `twin_report.json` in the template:
+
+- block names Mineclonia has no block for, even through its aliases;
+- chests holding items Mineclonia lacks;
+- each villager whose job, bed, workplace, stash or role differs from VoxeLibre's, and what
+  stands at both workplaces. Mineclonia's `weaponsmith` and `toolsmith` count as VoxeLibre's
+  `weapon_smith` and `tool_smith`.
+
+Seed 1 on 2026-12-04: all 144 kinds of block, all 131 chests and job blocks, and all 23
+villagers kept everything.
+
+The twin's `lvw.conf` turns off `living_villages_mineclonia_buildings`. The village already
+has our tavern, butcher and church; with it on, our code built a second church over the
+first and took the cleric's pulpit.
+
+Running the two templates side by side is the next step.
 
 ## Running a pair
 
