@@ -22,6 +22,12 @@ if core.settings:get("lv_mineclonia_scenario") == "place" then
 	return
 end
 
+-- run.sh --scenario stall: a market stall put up and packed away (stall.lua).
+if core.settings:get("lv_mineclonia_scenario") == "stall" then
+	dofile(core.get_modpath("lv_mineclonia") .. "/stall.lua")
+	return
+end
+
 local RUN = tonumber(core.settings:get("lv_mineclonia_seconds")) or 150
 local WALK = 24
 local G = 9

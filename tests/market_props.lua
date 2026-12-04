@@ -3,6 +3,9 @@ local function key(pos)
 	return pos.x .. ":" .. pos.y .. ":" .. pos.z
 end
 
+local vector_mt = {__index = {add = function() end}}
+vector = {new = function(x, y, z) return setmetatable({x = x, y = y, z = z}, vector_mt) end}
+
 local world_nodes, metadata, displays, drops
 local construct_count, write_count, pending
 local fail_add_at, fail_inventory, fail_clear_inventory, fail_display_at, replace_first_frame
@@ -1200,6 +1203,25 @@ do
 	local abm_names = registered_abms[1].nodenames
 	assert(abm_names[1] == oak, "the orphan check watches the real name")
 	minetest.add_node = real_add
+end
+
+-- Mineclonia's frames call vector methods on the position they are given.
+do
+	local vector_api = reset()
+	local update, remove = test_itemframes.update_entity, test_itemframes.remove_entity
+	local function need_vector(call)
+		return function(pos)
+			assert(pos.add, "frame position is a vector")
+			return call(pos)
+		end
+	end
+	test_itemframes.update_entity, test_itemframes.remove_entity = need_vector(update), need_vector(remove)
+	local vector_layout = layout(320)
+	local vector_stall, vector_error = vector_api.setup(vector_layout, "villager-a", 17, {"test:apple", "test:carrot"},
+		fixture_reservation(vector_layout, "villager-a"))
+	assert(vector_stall, vector_error)
+	vector_api.cleanup(vector_stall)
+	assert_clean(vector_layout, "frames given a vector pack away")
 end
 
 print("market props setup, packing and rollback tests passed")
