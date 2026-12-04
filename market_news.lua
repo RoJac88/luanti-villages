@@ -13,7 +13,7 @@
 --   {item, who = <villager _id>, kind = "has" | "needs", count, price = <in emeralds: what
 --    who asks for one it has (asks.lua), or its value to who of one it needs>, budget =
 --    <who's emeralds, for a need: prices.lua counts it only as far as who can pay>, home =
---    <who's bed>, heard = <game time it was first told>, hops}
+--    <who's bed, or its job block without one>, heard = <game time it was first told>, hops}
 --
 -- In a finished conversation each member tells each other up to NEWS_SHARE entries,
 -- its own and its hearsay, picked at random weighted by the listener's interest: an
@@ -179,7 +179,11 @@ end
 -- telling, though the tool smith's spare shovels outrank it (run 47).
 function M.own(self, view, now)
 	local entries = {}
-	local home = self._bed and vector.new(self._bed) or nil
+	-- With no bed, its job block: a trip goes only to a seller with a home (trade_trips.lua).
+	-- The butcher had no bed, and the keeper never once set off for its dishes
+	-- (thinkpad Mineclonia world, 2026-12-03).
+	local place = self._bed or self._jobsite
+	local home = place and vector.new(place) or nil
 	local asked = M.wanted_and_had(M.heard(self, now)).needs
 	-- A category's need (ticket 15) is told once, under the member cheapest per unit.
 	local needs, cheapest = {}, {}
