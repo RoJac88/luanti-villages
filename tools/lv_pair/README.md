@@ -30,8 +30,8 @@ hills or decorations) and runs the `lv_town` world mod's setup. The setup:
 4. adds four chickens by the butcher's smoker, four cows by the leatherworker's cauldron, an
    oak grove, sugar cane along a channel, poppies and the quarry (a cobblestone generator), and puts a chest by any bed that has no
    stash;
-5. writes `census.json`, plus `lvw.conf` with `lv_keep`'s centre and the spawn point, then
-   shuts down.
+5. writes `census.json`, plus `lvw.conf` with `lv_keep`'s centre and the spawn point;
+6. saves the village in `twin/` for its Mineclonia twin (below), then shuts down.
 
 The build fails, and says why, if any trade is missing, if a villager has no stash, if
 there are fewer than two chickens or two cows, or if there isn't exactly one bell (one village). The
@@ -49,6 +49,21 @@ tools/lv_town/build.sh --seed 1 --push   # about 10 minutes; prints the census
 The template keeps that version in `built_with`, and the code under test replaces it when a
 run starts. Rebuild the template only when the village itself should change: every pair run
 on the same template starts from the same world.
+
+### The Mineclonia twin
+
+To compare the two games on one village, the build saves the village as it stands, so a
+Mineclonia world can rebuild it block for block (`tools/lv_town/mod/lv_town/twin.lua`). The
+template's `twin/` folder holds:
+
+| File | What it holds |
+|------|---------------|
+| `village.mts` | Every node in the forceloaded area, from 16 below the ground to 40 above, air included |
+| `meta.lua` | Each node's metadata there: chests and their contents, stash and claim marks |
+| `mobs.lua` | Every mob there. Villagers keep their `_id`, profession, trade tier, bed, job block and every `_villages_*` field; other mobs keep their name and place |
+| `twin.json` | The box, the ground's height, and how much was saved |
+
+The rebuild in Mineclonia is the next step and is not written yet.
 
 ## Running a pair
 
