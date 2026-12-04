@@ -6,8 +6,9 @@
 local core = minetest
 local common = dofile(core.get_modpath("living_villages") .. "/common.lua")
 local cells = dofile(core.get_modpath("living_villages") .. "/cells.lua")
+local trade_names = dofile(core.get_modpath("living_villages") .. "/trade_names.lua")
 
-local goods = {
+local goods = trade_names.alias({
 	farmer = {"mcl_farming:bread", "mcl_core:apple"},
 	fisherman = {"mcl_fishing:fish_raw", "mcl_fishing:salmon_raw"},
 	fletcher = {"mcl_bows:arrow", "mcl_bows:bow"},
@@ -21,7 +22,7 @@ local goods = {
 	tool_smith = {"mcl_tools:pick_stone", "mcl_tools:shovel_stone"},
 	cleric = {"mesecons:redstone", "mcl_core:lapis"},
 	mason = {"mcl_core:brick", "mcl_core:stonebrick"},
-}
+})
 
 local function registered_good(name)
 	if not core.registered_items[name] then return nil end

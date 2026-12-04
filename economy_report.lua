@@ -22,6 +22,7 @@
 local core = minetest
 local ledger = dofile(core.get_modpath("living_villages") .. "/ledger.lua")
 local tally = dofile(core.get_modpath("living_villages") .. "/economy_tally.lua")
+local trade_names = dofile(core.get_modpath("living_villages") .. "/trade_names.lua")
 
 local VILLAGER = "mobs_mc:villager"
 local IDLE = {nitwit = true, unemployed = true}
@@ -124,6 +125,7 @@ end
 -- The stock buildings that hold a profession's jobsite, as a set, or nil.
 function M.buildings_for(profession)
 	local found
+	profession = trade_names.ours(profession)
 	for building, professions in pairs(BUILDINGS) do
 		for _, name in ipairs(professions) do
 			if name == profession then

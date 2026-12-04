@@ -39,6 +39,9 @@
 -- Premium goods never enter villager trade, market news or asks: they exist only once a
 -- player buys one.
 local M = {}
+-- Answers to Mineclonia's names for the smiths too (trade_names.lua).
+local modpath = rawget(_G, "minetest") and minetest.get_modpath and minetest.get_modpath("living_villages") or "."
+local trade_names = dofile(modpath .. "/trade_names.lua")
 
 local BOOK = "mcl_books:book"
 local ENCHANTED_BOOK = "mcl_enchanting:book_enchanted"
@@ -78,7 +81,7 @@ M.ENCHANTS = {
 -- own `bases` ({item, count, label}) in place of the line's base, or gear {id, from,
 -- label, level, enchants, inputs = {{item, count}}}. `keeps` ({item = count}) stands for
 -- the line's base where it keeps more than one.
-M.LINES = {
+M.LINES = trade_names.alias({
 	librarian = {
 		base = {item = BOOK, keep = 4, count = 1},
 		books = {"mending", "efficiency", "fortune", "protection", "silk_touch", "unbreaking"},
@@ -169,7 +172,7 @@ M.LINES = {
 				enchants = {feather_falling = 4}, inputs = {{item = "mcl_armor:boots_leather", count = 1}}},
 		},
 	},
-}
+})
 -- Ticket 38c: the cartographer's explorer maps, each of a site its village charted
 -- (charting.lua) and drew (explorer_map.lua), from the empty map's 8 paper: it stands in for
 -- the compass no village can make. `chart` names the structure; a map's stock is also the

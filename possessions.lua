@@ -57,6 +57,7 @@ local recipes = dofile(core.get_modpath("living_villages") .. "/recipes.lua")
 local commission = dofile(core.get_modpath("living_villages") .. "/commission.lua")
 local variety = dofile(core.get_modpath("living_villages") .. "/variety.lua")
 local premium = dofile(core.get_modpath("living_villages") .. "/premium.lua")
+local trade_names = dofile(core.get_modpath("living_villages") .. "/trade_names.lua")
 
 local CLAIM_SECONDS = 60
 local STACK = 64
@@ -105,7 +106,7 @@ for _, name in ipairs(STASH_NODES) do IS_STASH_NODE[name] = true end
 -- What a profession starts with: a little of what it works with, from its trade table's
 -- side of things, enough for a crafting profession (recipes.lua) to make its first goods.
 -- Professions not here start with emeralds only.
-local KITS = {
+local KITS = trade_names.alias({
 	farmer = {{"mcl_farming:bread", 3}, {"mcl_farming:wheat_seeds", 8}},
 	fisherman = {{"mcl_fishing:fish_raw", 4}},
 	shepherd = {{"mcl_wool:white", 4}},
@@ -119,7 +120,7 @@ local KITS = {
 	butcher = {{"mcl_mobitems:porkchop", 4}, {"mcl_core:coal_lump", 4}},
 	cleric = {{"mcl_potions:glass_bottle", 4}},
 	mason = {{"mcl_core:clay_lump", 8}, {"mcl_core:stone", 8}},
-}
+})
 
 local M = {
 	KITS = KITS, EMERALD = EMERALD, OWNER = OWNER, OWNER_BED = OWNER_BED, CLAIM_SECONDS = CLAIM_SECONDS, EAT_AT = EAT_AT,

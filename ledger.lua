@@ -29,6 +29,9 @@
 -- past its target and reserve.
 local core = minetest
 local tables = dofile(core.get_modpath("living_villages") .. "/trade_tables.lua")
+local trade_names = dofile(core.get_modpath("living_villages") .. "/trade_names.lua")
+-- Mineclonia's smiths find VoxeLibre's trade tables under their own names.
+trade_names.alias(tables.professions)
 local goods = dofile(core.get_modpath("living_villages") .. "/goods.lua")
 local recipes = dofile(core.get_modpath("living_villages") .. "/recipes.lua")
 
