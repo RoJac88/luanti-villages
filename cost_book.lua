@@ -24,6 +24,7 @@ local goods = dofile(core.get_modpath("living_villages") .. "/goods.lua")
 local recipes = dofile(core.get_modpath("living_villages") .. "/recipes.lua")
 local food = dofile(core.get_modpath("living_villages") .. "/food.lua")
 local alchemist = dofile(core.get_modpath("living_villages") .. "/alchemist.lua")
+local trade_names = dofile(core.get_modpath("living_villages") .. "/trade_names.lua")
 
 local KEEP = 8
 local FIELD = "_villages_input_cost"
@@ -34,7 +35,7 @@ local M = {KEEP = KEEP, FIELD = FIELD}
 local function trade_of(villager)
 	if villager[alchemist.FLAG] then return "alchemist" end
 	if villager._villages_keeper then return "keeper" end
-	return villager._profession
+	return villager._profession and trade_names.ours(villager._profession)
 end
 M.trade_of = trade_of
 

@@ -20,6 +20,7 @@
 local core = minetest
 local economy_report = dofile(core.get_modpath("living_villages") .. "/economy_report.lua")
 local tally = dofile(core.get_modpath("living_villages") .. "/economy_tally.lua")
+local trade_names = dofile(core.get_modpath("living_villages") .. "/trade_names.lua")
 
 local COUNTED = {
 	"farmer", "shepherd", "fletcher", "librarian", "cartographer", "cleric",
@@ -35,11 +36,12 @@ local FOOD_STATES = {"full", "fed", "hungry", "starving"}
 local M = {COUNTED = COUNTED, ORDER = ORDER, FOOD_STATES = FOOD_STATES}
 
 -- A villager's trade as the page names it: a child, its role (the keeper, a Builder, an
--- alchemist), else its profession.
+-- alchemist), else its profession, by our name (trade_names.lua).
 function M.trade_of(villager)
 	if villager.child then return "child" end
 	return (villager._villages_keeper and "keeper") or (villager._villages_builder and "builder")
-		or (villager._villages_alchemist and "alchemist") or villager._profession or "villager"
+		or (villager._villages_alchemist and "alchemist")
+		or (villager._profession and trade_names.ours(villager._profession)) or "villager"
 end
 
 -- {name, count} for each trade present, in ORDER, then any other, by name.

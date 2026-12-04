@@ -15,6 +15,7 @@ local doors = dofile(core.get_modpath("living_villages") .. "/doors.lua")
 local route_queue = dofile(core.get_modpath("living_villages") .. "/route_queue.lua")
 local follower = dofile(core.get_modpath("living_villages") .. "/follower.lua")
 local game = dofile(core.get_modpath("living_villages") .. "/game.lua")
+local trade_names = dofile(core.get_modpath("living_villages") .. "/trade_names.lua")
 local mineclonia_claims = dofile(core.get_modpath("living_villages") .. "/mineclonia_claims.lua")
 local RETRY_SECONDS = 30
 local FAILURE_WAIT = 30
@@ -550,7 +551,7 @@ local function job_search_target(self, progress, chosen)
 		sites = core.find_nodes_in_area(minp, maxp, common.workstation_search_nodes())
 	end
 	if progress then progress.total = #sites end
-	local profession = has_traded(self) and self._profession or nil
+	local profession = has_traded(self) and self._profession and trade_names.ours(self._profession) or nil
 	local best
 	for index, site in ipairs(sites) do
 		route_queue.checkpoint()

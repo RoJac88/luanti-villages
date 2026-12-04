@@ -31,8 +31,11 @@
 local COBBLE, STICK = "mcl_core:cobble", "mcl_core:stick"
 local IRON, LEATHER = "mcl_core:iron_ingot", "mcl_mobitems:leather"
 local TORCH = "mcl_torches:torch"
+-- Answers to Mineclonia's names for the smiths too (trade_names.lua).
+local modpath = rawget(_G, "minetest") and minetest.get_modpath and minetest.get_modpath("living_villages") or "."
+local trade_names = dofile(modpath .. "/trade_names.lua")
 
-return {
+return trade_names.alias({
 	-- The shepherd dyes its grey wool white (19h): nobody bought grey, and three shepherds
 	-- starved holding it while the cartographer wanted 14 white for banners (ColonyFood,
 	-- 2026-11-14). VoxeLibre dyes only white wool; Minecraft dyes any, as here. Its white
@@ -185,4 +188,4 @@ return {
 		{makes = "mcl_armor_stand:armor_stand", count = 1, tier = 1, from = {{STICK, 6}, {"mcl_core:cobble", 1, "stone"}}},
 		{makes = "mcl_lanterns:lantern_floor", count = 1, tier = 1, from = {{"mcl_core:iron_nugget", 8}, {TORCH, 1}}},
 	},
-}
+})
