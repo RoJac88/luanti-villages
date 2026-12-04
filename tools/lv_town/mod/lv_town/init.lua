@@ -19,6 +19,7 @@
 --   5. chickens by the butcher's smoker, cows by the leatherworker's cauldron, an oak grove, sugar cane on a channel,
 --      poppies, the quarry (a cobblestone generator), a chest by any bed without a stash
 --   6. census.json, lvw.conf (lv_keep's centre, the spawn point) and setup.done
+--   7. before setup.done, the village saved in twin/ for its Mineclonia twin (twin.lua)
 local core = minetest
 
 local WORLD = core.get_worldpath()
@@ -66,6 +67,11 @@ local STRUCTURAL = {keeper = true, builder = true, cleric = true, farmer = true}
 -- is a work chest (possessions.is_work_chest, chest_roles.lua): the pantry, the workshop. They keep their
 -- goods there and never claim a stash; each needs a chest within WORK_CHEST of its block.
 local WORK_CHEST = {keeper = 6, builder = 6}
+
+-- The box saved for the Mineclonia twin (twin.lua): the forceloaded area, from below the
+-- deepest foundation to above the church tower.
+local TWIN_BELOW, TWIN_ABOVE = 16, 40
+local twin = dofile(core.get_modpath("lv_town") .. "/twin.lua")
 
 local function log(fmt, ...)
 	core.log("action", "[lv_town] " .. string.format(fmt, ...))
@@ -292,6 +298,16 @@ local function phase_census()
 	if chickens < 2 then return finish(false, "chickens by the smoker: " .. chickens) end
 	if cows < 2 then return finish(false, "cows by the cauldron: " .. cows) end
 	if report.bells ~= 1 then return finish(false, "bells: " .. report.bells .. " (another village?)") end
+	-- 7. The village saved for its Mineclonia twin (twin.lua).
+	local ok, saved = pcall(twin.save, core, WORLD, {x = -AREA, y = G - TWIN_BELOW, z = -AREA},
+		{x = AREA, y = G + TWIN_ABOVE, z = AREA}, G)
+	if not ok then return finish(false, "twin not saved: " .. tostring(saved)) end
+	report.twin = saved
+	local mobs = {}
+	for name, n in pairs(saved.mobs) do mobs[#mobs + 1] = name:gsub("^mobs_mc:", "") .. "=" .. n end
+	table.sort(mobs)
+	log("twin: saved the box %s to %s, %d nodes with metadata, mobs %s", core.pos_to_string(saved.minp),
+		core.pos_to_string(saved.maxp), saved.meta, table.concat(mobs, " "))
 	finish(true)
 end
 
