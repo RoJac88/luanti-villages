@@ -4,7 +4,7 @@
 -- Planning. A need is urgent when the buyer's value for it is at least URGENT (2) times
 -- its base price (ledger.lua's urgency: it holds under half its target). The seller is
 -- one it has heard has the item spare (market news "has" entries, market_news.lua), at
--- a value under the buyer's, whose home (bed) is within TRIP_RADIUS of the buyer. Of
+-- a value under the buyer's, whose home (bed, or job block without one) is within TRIP_RADIUS of the buyer. Of
 -- those it takes the need worth most (count times value), then the nearest seller. A
 -- seller that came to nothing is passed over for SKIP_SECONDS. With no emerald it plans
 -- no trip of its own: it could buy nothing there.

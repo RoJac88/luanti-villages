@@ -78,6 +78,22 @@ assert(knows(ann, "bob", "has", "mcl_farming:wheat_item"), "ann heard of bob's w
 assert(not knows(ann, "ann", "has") and not knows(bob, "bob", "has"), "never news of itself")
 assert(#news.heard(bob, now) <= news.NEWS_SHARE)
 
+-- A seller with no bed is found at its job block; with neither, its news has no home.
+do
+	local function told_home(fields)
+		local v = villager("eve", {["mcl_core:coal_lump"] = 40}, fields)
+		if not fields.bed then v._bed = nil end
+		for _, entry in ipairs(news.own(v, possessions.assess(v), now)) do
+			if entry.kind == "has" and entry.item == "mcl_core:coal_lump" then return entry.home end
+		end
+		error("its coal is news")
+	end
+	local at_work = told_home({_jobsite = {x = 7, y = 1, z = 3}})
+	assert(at_work and at_work.x == 7 and at_work.z == 3, "bedless: its job block")
+	assert(told_home({bed = true, _jobsite = {x = 7, y = 1, z = 3}}).x == 0, "its bed first")
+	assert(told_home({}) == nil, "neither")
+end
+
 -- Hearsay travels on, a hop further each time, and keeps when it was first told.
 now = now + 10
 local cy = villager("cy", {})
