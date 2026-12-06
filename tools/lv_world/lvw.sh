@@ -48,7 +48,7 @@ start)
 	tarball=~/lvmod-$tag.tar
 	[ "$tag" = main ] && tarball=~/lvmod.tar
 	[ -f "$tarball" ] || { echo "no $tarball; run push-mod.sh <ref> $tag"; exit 1; }
-	rm -rf "$w/worldmods/living_villages" "$w/worldmods/lv_keep"; mkdir -p "$w/worldmods"
+	rm -rf "$w/worldmods/living_villages" "$w/worldmods/lv_keep" "$w/worldmods/lv_maps"; mkdir -p "$w/worldmods"
 	tar -xf "$tarball" -C "$w/worldmods" || exit 1
 	rm -f "$w/lv_keep.stop"
 	{

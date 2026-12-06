@@ -33,7 +33,8 @@
 --   (ticket 37e: the rod a fisherman fishes with). A good with no enchantments (the
 --   leatherworker's saddle) has its own `dinners`.
 -- * Explorer maps (ticket 38c: the cartographer's) carry `chart`, the structure they lead to.
---   Each is the map of a site its village charted (charting.lua); `rows` takes `charted(offer)`
+--   Each is the map of a site its village charted (lv_maps, an optional mod, through
+--   cartographer_maps.lua), and offered only with lv_maps installed; `rows` takes `charted(offer)`
 --   for the sites left for the player, so stock is also those, and a row with none its reason.
 --
 -- Premium goods never enter villager trade, market news or asks: they exist only once a
@@ -173,19 +174,23 @@ M.LINES = trade_names.alias({
 		},
 	},
 })
--- Ticket 38c: the cartographer's explorer maps, each of a site its village charted
--- (charting.lua) and drew (explorer_map.lua), from the empty map's 8 paper: it stands in for
--- the compass no village can make. `chart` names the structure; a map's stock is also the
--- charted sites the player hasn't bought.
-M.LINES.cartographer = {
-	keeps = {[PAPER] = 16},
-	goods = {
-		{id = "ocean_explorer_map", from = MAP, label = "Ocean explorer map", level = 3, dinners = 6,
-			chart = "ocean_temple", inputs = {{item = PAPER, count = 8}}},
-		{id = "woodland_explorer_map", from = MAP, label = "Woodland explorer map", level = 4, dinners = 10,
-			chart = "woodland_cabin", inputs = {{item = PAPER, count = 8}}},
-	},
-}
+-- Ticket 38c: the cartographer's explorer maps, each of a site its village charted and drew
+-- (lv_maps, an optional mod), from the empty map's 8 paper: it stands in for the compass no
+-- village can make. `chart` names the structure, and its level is the tier the cartographer
+-- starts charting it at (cartographer_maps.lua); a map's stock is also the charted sites the
+-- player hasn't bought. Without lv_maps the cartographer has no premium line, and keeps no
+-- paper for one.
+if rawget(_G, "lv_maps") then
+	M.LINES.cartographer = {
+		keeps = {[PAPER] = 16},
+		goods = {
+			{id = "ocean_explorer_map", from = MAP, label = "Ocean explorer map", level = 3, dinners = 6,
+				chart = "ocean_temple", inputs = {{item = PAPER, count = 8}}},
+			{id = "woodland_explorer_map", from = MAP, label = "Woodland explorer map", level = 4, dinners = 10,
+				chart = "woodland_cabin", inputs = {{item = PAPER, count = 8}}},
+		},
+	}
+end
 -- The armorer's: each iron piece it made with Protection II; diamond leggings and boots
 -- with Protection III; a diamond helmet and chestplate with Protection IV and Unbreaking III.
 for _, piece in ipairs({{"helmet", "Iron helmet"}, {"chestplate", "Iron chestplate"}, {"leggings", "Iron leggings"},

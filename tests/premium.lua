@@ -1,5 +1,13 @@
 -- Run with: lua tests/premium.lua
 minetest = {get_modpath = function() return "." end}
+-- Without lv_maps (an optional mod) the cartographer has no explorer maps to sell.
+do
+	local bare = dofile("premium.lua")
+	assert(bare.LINES.cartographer == nil and #bare.offers("cartographer") == 0)
+	assert(bare.keeps({_profession = "cartographer", _max_trade_tier = 5}) == nil, "no paper kept for maps")
+	assert(bare.LINES.librarian, "the other lines stay")
+end
+lv_maps = {}
 local premium = dofile("premium.lua")
 local BOOK = "mcl_books:book"
 
@@ -188,7 +196,7 @@ do
 	assert(premium.stock(find(bows, "bow_power"), {[BOW] = 2}) == 2)
 end
 
--- The cartographer (ticket 38c): explorer maps from 8 paper, stocked by charted sites too.
+-- The cartographer (ticket 38c), with lv_maps: explorer maps from 8 paper, stocked by charted sites too.
 do
 	local PAPER = "mcl_core:paper"
 	local maps = premium.offers("cartographer")
