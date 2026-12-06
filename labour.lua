@@ -61,10 +61,12 @@
 --   At the generator it is held on its standing cell (`_villages_quarry_hold`, M.hold,
 --   re-pinned every tick as fisherman.lua holds its fisher): a mined cell is open and
 --   often floored, and a quarrier that stepped into it burned when the lava flowed back
---   (ColonyFood, 2026-11-14). With a pick the generator refills faster too: REGEN_SECONDS
---   over the pick's rate after a block is mined, the cell turns to what the lava would
---   cool it to (cobble, or stone under lava), unless it has refilled by then or someone
---   stands in it. By hand it refills at VoxeLibre's own pace, which it logs. Let go (off
+--   (ColonyFood, 2026-11-14). A mined cell is refilled at once with what the lava would
+--   cool it to (cobble, or stone under lava; M.REFILL_AT_ONCE): left open, the lava flowed
+--   through it onto the stand before the game's once-a-second cooling caught it (vm-mc,
+--   2026-12-06). Should that refill fail (someone in the cell), with a pick it is tried
+--   again REGEN_SECONDS over the pick's rate; by hand it refills at the game's own pace,
+--   which it logs. Let go (off
 --   work, its want met) while the cell it mined is still open, it stays held until the
 --   cell fills, at most LEAVE_SECONDS (M.release).
 --   Two trades quarry for themselves (M.self_quarry), taking no other labour: a mason
@@ -1044,9 +1046,13 @@ function M.refill(pos)
 	return block
 end
 
--- Mines one generator block; stone drops cobble, as in vanilla. With a pick the lava
--- comes back faster (M.refill after REGEN_SECONDS over its rate). Returns the item and
--- how many, or nil.
+-- Mines one generator block; stone drops cobble, as in vanilla. The cell is refilled at
+-- once (M.refill), as the lava would: left open, the lava flowed through it into the cell
+-- the quarrier is held on before the "Lava cooling" ABM turned it to cobble, which it does
+-- only once a second, later on a busy server (vm-mc, Mineclonia, 2026-12-06: ABM passes
+-- of 1.4 s, a labourer burned on its stand after 3 minutes' mining by hand). Should the
+-- refill fail, the lava comes back by itself, sooner with a pick (REGEN_SECONDS over its
+-- rate). Returns the item and how many, or nil.
 function M.quarry(self, target)
 	if not M.is_generated(target.pos) then return nil end
 	core.remove_node(target.pos)
@@ -1054,7 +1060,9 @@ function M.quarry(self, target)
 	claim(self, target.pos)
 	local rate = wants.tool_rate(self, "mine")
 	local pos = vector.new(target.pos)
-	if core.after then
+	if M.REFILL_AT_ONCE and M.refill(pos) then
+		-- Full again: nothing flows.
+	elseif core.after then
 		if rate > 1 then
 			core.after(REGEN_SECONDS / rate, M.refill, pos)
 		else
@@ -1290,6 +1298,9 @@ local HOLD_SLACK = 0.15
 -- How long a quarrier let go is still held while the cell it mined is open (M.release).
 local LEAVE_SECONDS = 10
 M.LEAVE_SECONDS = LEAVE_SECONDS
+
+-- Whether M.quarry refills the cell it mines at once (tests turn it off to open one).
+M.REFILL_AT_ONCE = true
 
 local function cell_open(pos)
 	local node = core.get_node_or_nil(pos)
