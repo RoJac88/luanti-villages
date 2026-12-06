@@ -50,6 +50,14 @@ function M.turn_toward(self, dx, dz, delay)
 	if self.set_yaw then return self:set_yaw(-math.atan2(dx, dz)) end
 end
 
+-- Add a mob. VoxeLibre's mcl_mobs.spawn; on Mineclonia that call is deprecated and logs an
+-- ERROR each time, so the entity is added as it does it, with core.add_entity.
+function M.spawn(pos, name)
+	if M.mineclonia then return core.add_entity(pos, name) end
+	local mobs = rawget(_G, "mcl_mobs")
+	return mobs and mobs.spawn and mobs.spawn(pos, name)
+end
+
 function M.native_gopath(arg2, arg3)
 	local t = type(arg2)
 	return t ~= "function" and t ~= "table" and arg3 ~= true

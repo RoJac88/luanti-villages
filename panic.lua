@@ -35,6 +35,7 @@
 -- gossip does not call one with GOSSIP_GOLEM_CAP already within GOSSIP_GOLEM_RADIUS; a
 -- panic has no cap. Off, vanilla's rule stands.
 local core = minetest
+local game = dofile(core.get_modpath("living_villages") .. "/game.lua")
 
 local VILLAGER = "mobs_mc:villager"
 local GOLEM = "mobs_mc:iron_golem"
@@ -202,7 +203,7 @@ local function spawn_near(pos)
 	for _ = 1, math.min(SPAWN_TRIES, #spots) do
 		local spot = table.remove(spots, math.random(#spots))
 		local at = {x = spot.x, y = spot.y + 1, z = spot.z}
-		local object = mcl_mobs.spawn(at, GOLEM)
+		local object = game.spawn(at, GOLEM)
 		if object then
 			local golem = object.get_luaentity and object:get_luaentity()
 			if golem then golem._home = {x = at.x, y = at.y, z = at.z} end

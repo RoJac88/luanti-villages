@@ -329,8 +329,8 @@ local function spawn_sheep(self, session, pos, size, count)
 	if village_count(self, pos, count) >= VILLAGE_CAP then return end
 	session.spawn_at = session.clock + SPAWN_GAP
 	local cell = find_spot(pos, 2, 6)
-	if not cell or not (mcl_mobs and mcl_mobs.spawn) then return end
-	local obj = mcl_mobs.spawn({x = cell.x, y = cell.y, z = cell.z}, SHEEP)
+	if not cell then return end
+	local obj = game.spawn({x = cell.x, y = cell.y, z = cell.z}, SHEEP)
 	local ent = obj and obj.get_luaentity and obj:get_luaentity()
 	if not ent then return end
 	ent._villages_shepherd = self._id

@@ -51,4 +51,15 @@ assert(math.abs(yaw + math.pi / 2) < 1e-9, "facing +x is yaw -pi/2")
 yaw = nil
 game.turn_toward({set_yaw = function(_, y) yaw = y end}, 0, 0)
 assert(yaw == nil, "no direction, no turn")
+-- Spawning: mcl_mobs.spawn on VoxeLibre; core.add_entity on Mineclonia, where that call
+-- logs a deprecation ERROR.
+local spawned
+mcl_mobs = {spawn = function(_, name) spawned = "mcl " .. name return true end}
+minetest.add_entity = function(_, name) spawned = "core " .. name return true end
+assert(game.spawn({}, "mobs_mc:sheep") and spawned == "mcl mobs_mc:sheep")
+mobs_mc = {villager_base = {}}
+mcla = dofile("game.lua")
+mobs_mc = nil
+assert(mcla.spawn({}, "mobs_mc:sheep") and spawned == "core mobs_mc:sheep")
+mcl_mobs, minetest.add_entity = nil, nil
 print("game: ok")
