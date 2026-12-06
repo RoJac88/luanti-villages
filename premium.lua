@@ -178,18 +178,36 @@ M.LINES = trade_names.alias({
 -- (lv_maps, an optional mod), from the empty map's 8 paper: it stands in for the compass no
 -- village can make. `chart` names the structure, and its level is the tier the cartographer
 -- starts charting it at (cartographer_maps.lua); a map's stock is also the charted sites the
--- player hasn't bought. Without lv_maps the cartographer has no premium line, and keeps no
--- paper for one.
-if rawget(_G, "lv_maps") then
-	M.LINES.cartographer = {
-		keeps = {[PAPER] = 16},
-		goods = {
-			{id = "ocean_explorer_map", from = MAP, label = "Ocean explorer map", level = 3, dinners = 6,
-				chart = "ocean_temple", inputs = {{item = PAPER, count = 8}}},
-			{id = "woodland_explorer_map", from = MAP, label = "Woodland explorer map", level = 4, dinners = 10,
-				chart = "woodland_cabin", inputs = {{item = PAPER, count = 8}}},
-		},
-	}
+-- player hasn't bought. Every kind lv_maps charts in this world is offered (`lv_maps.ORDER`,
+-- `lv_maps.enabled`): those below by their row, any other at level 5 for 10 dinners. Without
+-- lv_maps, or with nothing it can chart here, the cartographer has no premium line, and keeps
+-- no paper for one.
+M.MAPS = {
+	ocean_temple = {id = "ocean_explorer_map", label = "Ocean explorer map", level = 3, dinners = 6},
+	warm_ocean_ruins = {id = "ocean_ruins_explorer_map", label = "Ocean ruins explorer map", level = 3, dinners = 5},
+	mineshaft = {id = "mineshaft_explorer_map", label = "Mineshaft explorer map", level = 3, dinners = 5},
+	desert_temple = {id = "desert_explorer_map", label = "Desert explorer map", level = 4, dinners = 7},
+	jungle_temple = {id = "jungle_explorer_map", label = "Jungle explorer map", level = 4, dinners = 7},
+	witch_hut = {id = "swamp_explorer_map", label = "Swamp explorer map", level = 4, dinners = 7},
+	woodland_cabin = {id = "woodland_explorer_map", label = "Woodland explorer map", level = 4, dinners = 10},
+	trial_chambers = {id = "trial_explorer_map", label = "Trial explorer map", level = 5, dinners = 12},
+}
+M.MAP_ORDER = {"ocean_temple", "woodland_cabin", "desert_temple", "jungle_temple", "witch_hut", "warm_ocean_ruins",
+	"mineshaft", "trial_chambers"}
+do
+	local maps = rawget(_G, "lv_maps")
+	local goods = {}
+	for _, kind in ipairs(maps and (maps.ORDER or M.MAP_ORDER) or {}) do
+		if not maps.enabled or maps.enabled(kind) then
+			local row = M.MAPS[kind]
+			local def = maps.KINDS and maps.KINDS[kind]
+			goods[#goods + 1] = {id = row and row.id or (kind .. "_explorer_map"), from = MAP,
+				label = row and row.label or (def and def.map) or (kind .. " explorer map"),
+				level = row and row.level or 5, dinners = row and row.dinners or 10,
+				chart = kind, inputs = {{item = PAPER, count = 8}}}
+		end
+	end
+	if #goods > 0 then M.LINES.cartographer = {keeps = {[PAPER] = 16}, goods = goods} end
 end
 -- The armorer's: each iron piece it made with Protection II; diamond leggings and boots
 -- with Protection III; a diamond helmet and chestplate with Protection IV and Unbreaking III.

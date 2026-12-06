@@ -5,7 +5,7 @@ lv_maps = {}
 local maps_module = dofile("cartographer_maps.lua")
 local goods = dofile("premium.lua").LINES.cartographer.goods
 
--- Ocean temples from tier 3, woodland cabins from 4: the levels of the map offers.
+-- Ocean temples from tier 3, woodland cabins from 4, trial chambers from 5: the levels of the map offers.
 local function set(list)
 	local s = {}
 	for _, k in ipairs(list) do s[k] = true end
@@ -15,7 +15,7 @@ assert(#maps_module.kinds_for(goods, 2) == 0)
 local three = set(maps_module.kinds_for(goods, 3))
 assert(three.ocean_temple and not three.woodland_cabin)
 local five = set(maps_module.kinds_for(goods, 5))
-assert(five.ocean_temple and five.woodland_cabin)
+assert(five.ocean_temple and five.woodland_cabin and five.trial_chambers and not three.trial_chambers)
 
 -- Without lv_maps (or with no map line) there is nothing to install.
 assert(maps_module.install({goods = goods}) == nil)
@@ -50,20 +50,35 @@ assert(view)
 local n, why = view.available({x = 10, y = 5, z = 10}, "ocean_temple", "p")
 assert(n == 0 and why == "has no village to chart from")
 assert(view.take({x = 10, y = 5, z = 10}, "ocean_temple", "p") == nil)
--- The first step: a tier 3 cartographer starts an ocean chart round a new village record.
+-- The kinds charted by the last step.
+local seen = 0
+local function last()
+	local kinds = {}
+	for i = seen + 1, #charted do kinds[charted[i].kind] = true end
+	seen = #charted
+	return kinds
+end
+-- The first step: a tier 3 cartographer starts its journeyman charts round a new village record.
 step(0.1)
-assert(#charted == 1 and charted[1].kind == "ocean_temple", "no woodland chart below tier 4; a child charts nothing")
+local kinds = last()
+assert(kinds.ocean_temple and kinds.warm_ocean_ruins and kinds.mineshaft and #charted == 3,
+	"no woodland chart below tier 4; a child charts nothing")
 assert(charted[1].center.x == 10 and charted[1].center.z == 10)
 -- Again only after ENLIST_SECONDS.
 step(1)
-assert(#charted == 1)
--- At tier 4 the woodland chart too, unless the cabin can't be charted here.
+assert(#charted == 3)
+-- At tier 4 the woodland chart too, unless the cabin can't be charted here; at 5 the trial chambers.
 cartographer._max_trade_tier = 4
 step(maps_module.ENLIST_SECONDS)
-assert(#charted == 3 and charted[3].kind == "woodland_cabin")
+kinds = last()
+assert(kinds.woodland_cabin and kinds.desert_temple and not kinds.trial_chambers)
 maps_enabled_cabin = false
 step(maps_module.ENLIST_SECONDS)
-assert(#charted == 4 and charted[4].kind == "ocean_temple")
+kinds = last()
+assert(kinds.ocean_temple and not kinds.woodland_cabin)
+cartographer._max_trade_tier = 5
+step(maps_module.ENLIST_SECONDS)
+assert(last().trial_chambers)
 -- The trade window's view, by the village centre.
 village = {center = {x = 0, y = 0, z = 0}}
 local count, _, center = view.available({x = 10, y = 5, z = 10}, "ocean_temple", "p")

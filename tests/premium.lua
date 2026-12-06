@@ -197,14 +197,29 @@ do
 end
 
 -- The cartographer (ticket 38c), with lv_maps: explorer maps from 8 paper, stocked by charted sites too.
+-- Every kind lv_maps charts is offered, from journeyman to master.
 do
 	local PAPER = "mcl_core:paper"
 	local maps = premium.offers("cartographer")
-	assert(#maps == 2 and maps[1].id == "woodland_explorer_map" and maps[2].id == "ocean_explorer_map")
-	assert(maps[1].level == 4 and maps[1].dinners == 10 and maps[1].chart == "woodland_cabin")
-	assert(maps[2].level == 3 and maps[2].dinners == 6 and maps[2].chart == "ocean_temple")
-	assert(maps[2].makes == "mcl_maps:filled_map" and maps[2].base == PAPER and maps[2].count == 8)
-	assert(premium.price(maps[2], 18, function() return 1 end, 0) == 6 * 18 + 8, "dinners plus its paper")
+	local function find(id)
+		for i, offer in ipairs(maps) do if offer.id == id then return offer, i end end
+	end
+	assert(#maps == 8, "every explorer map")
+	local ids = {}
+	for i, offer in ipairs(maps) do ids[i] = offer.id end
+	assert(table.concat(ids, " ") == "trial_explorer_map woodland_explorer_map desert_explorer_map "
+		.. "jungle_explorer_map swamp_explorer_map ocean_explorer_map mineshaft_explorer_map ocean_ruins_explorer_map",
+		table.concat(ids, " "))
+	local ocean, o = find("ocean_explorer_map")
+	local woodland, w = find("woodland_explorer_map")
+	assert(woodland.level == 4 and woodland.dinners == 10 and woodland.chart == "woodland_cabin")
+	assert(ocean.level == 3 and ocean.dinners == 6 and ocean.chart == "ocean_temple")
+	assert(find("trial_explorer_map").level == 5 and find("trial_explorer_map").chart == "trial_chambers")
+	assert(find("swamp_explorer_map").chart == "witch_hut" and find("ocean_ruins_explorer_map").chart == "warm_ocean_ruins")
+	for _, offer in ipairs(maps) do
+		assert(offer.makes == "mcl_maps:filled_map" and offer.base == PAPER and offer.count == 8, offer.id)
+	end
+	assert(premium.price(ocean, 18, function() return 1 end, 0) == 6 * 18 + 8, "dinners plus its paper")
 	assert(premium.keeps({_profession = "cartographer", _max_trade_tier = 3})[PAPER] == 16)
 	assert(premium.keeps({_profession = "cartographer", _max_trade_tier = 2}) == nil)
 	local function charted(offer)
@@ -212,16 +227,37 @@ do
 		return 0, "still charting the woods"
 	end
 	local rows = premium.rows("cartographer", 5, 50, {[PAPER] = 40}, 18, function() return 1 end, 0, nil, charted)
-	assert(rows[2].stock == 2 and rows[2].reason == nil, "two sites, though paper for five")
-	assert(rows[1].stock == 0 and rows[1].reason == "still charting the woods")
+	assert(rows[o].stock == 2 and rows[o].reason == nil, "two sites, though paper for five")
+	assert(rows[w].stock == 0 and rows[w].reason == "still charting the woods")
 	rows = premium.rows("cartographer", 5, 50, {[PAPER] = 8}, 18, function() return 1 end, 0, nil, charted)
-	assert(rows[2].stock == 1, "paper for one")
+	assert(rows[o].stock == 1, "paper for one")
 	rows = premium.rows("cartographer", 5, 50, {[PAPER] = 40}, 18, function() return 1 end, 0)
-	assert(rows[2].stock == 0 and rows[2].reason == "can't chart here", "no charts at all")
-	assert(rows[1].locked == nil and premium.rows("cartographer", 3, 50, {}, 18, 1, 0)[1].locked == "needs an expert")
+	assert(rows[o].stock == 0 and rows[o].reason == "can't chart here", "no charts at all")
+	assert(rows[w].locked == nil and premium.rows("cartographer", 3, 50, {}, 18, 1, 0)[w].locked == "needs an expert")
+	assert(premium.rows("cartographer", 4, 50, {}, 18, 1, 0)[1].locked == "needs a master", "trial maps")
 	-- Other lines are untouched by charts.
 	local books = premium.rows("librarian", 5, 50, {[BOOK] = 3}, 18, function() return 1 end, 0, nil, charted)
 	assert(books[1].stock == 3 and books[1].reason == nil)
+end
+
+-- Only the kinds lv_maps can chart in this world, in its order; a kind it adds later sells at
+-- level 5 under its own map name; with none it can chart, no line.
+do
+	local saved = lv_maps
+	lv_maps = {
+		ORDER = {"ocean_temple", "trial_chambers", "ancient_city"},
+		KINDS = {ancient_city = {map = "Ancient City Map"}},
+		enabled = function(kind) return kind ~= "trial_chambers" end,
+	}
+	local some = dofile("premium.lua")
+	local offers = some.offers("cartographer")
+	assert(#offers == 2 and offers[1].id == "ancient_city_explorer_map" and offers[2].id == "ocean_explorer_map")
+	assert(offers[1].label == "Ancient City Map" and offers[1].level == 5 and offers[1].dinners == 10
+		and offers[1].chart == "ancient_city")
+	lv_maps = {enabled = function() return false end}
+	local none = dofile("premium.lua")
+	assert(none.LINES.cartographer == nil and none.keeps({_profession = "cartographer", _max_trade_tier = 5}) == nil)
+	lv_maps = saved
 end
 
 print("premium ok")

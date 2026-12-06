@@ -144,7 +144,7 @@ local chart_sites = {ocean_temple = {}, woodland_cabin = {}}
 local chart_bought = {}
 local function unbought(kind, name)
 	local list = {}
-	for _, site in ipairs(chart_sites[kind]) do
+	for _, site in ipairs(chart_sites[kind] or {}) do
 		if not (chart_bought[name] and chart_bought[name][site]) then list[#list + 1] = site end
 	end
 	return list
@@ -661,31 +661,32 @@ do
 	view = {surplus = {}, needs = {}, value = function(item) return values[item] end}
 	player_inv.contents[EMERALD] = 5000
 	rep = 60
-	-- Nothing charted yet: both rows say why.
+	-- Nothing charted yet: every row says why.
 	def.on_rightclick(carto, player)
 	handlers.fields(player, window.FORMNAME, {tab = "2"})
 	local spec = shown[#shown].spec
 	assert(spec:find("Woodland explorer map", 1, true) and spec:find("Ocean explorer map", 1, true))
+	assert(spec:find("Trial explorer map", 1, true) and spec:find("Swamp explorer map", 1, true), "every kind lv_maps charts")
 	assert(spec:find("still charting the woods", 1, true) and spec:find("still charting the sea", 1, true))
 	assert(not spec:find("premium_buy_", 1, true), "nothing to buy")
 	handlers.fields(player, window.FORMNAME, {quit = "true"})
-	-- Two temples drawn: the ocean row (second, below the level 4 woodland one) sells them.
+	-- Two temples drawn: the ocean row (sixth, below the level 5 and 4 ones) sells them.
 	chart_sites.ocean_temple = {"near", "far"}
 	def.on_rightclick(carto, player)
 	handlers.fields(player, window.FORMNAME, {tab = "2"})
 	assert(shown[#shown].spec:find("can make 2", 1, true))
 	local made_before, emeralds = #made, player_inv.contents[EMERALD]
-	handlers.fields(player, window.FORMNAME, {premium_buy_2 = true})
+	handlers.fields(player, window.FORMNAME, {premium_buy_6 = true})
 	assert(player_inv.contents["map:near"] == 1, "the nearest first")
 	assert(desk[PAPER] == 16 and #made == made_before, "8 paper taken, made from the chart")
 	assert(player_inv.contents[EMERALD] < emeralds and desk[EMERALD] == emeralds - player_inv.contents[EMERALD])
 	-- The same player's next map is the next site; then it has none for them.
 	handlers.fields(player, window.FORMNAME, {tab = "2"})
-	handlers.fields(player, window.FORMNAME, {premium_buy_2 = true})
+	handlers.fields(player, window.FORMNAME, {premium_buy_6 = true})
 	assert(player_inv.contents["map:far"] == 1 and desk[PAPER] == 8)
 	handlers.fields(player, window.FORMNAME, {tab = "2"})
 	assert(shown[#shown].spec:find("still charting the sea", 1, true))
-	handlers.fields(player, window.FORMNAME, {premium_buy_2 = true})
+	handlers.fields(player, window.FORMNAME, {premium_buy_6 = true})
 	assert(desk[PAPER] == 8, "nothing sold")
 	handlers.fields(player, window.FORMNAME, {quit = "true"})
 	-- Another player's first is the nearest.
@@ -696,7 +697,7 @@ do
 	}
 	def.on_rightclick(carto, player2)
 	handlers.fields(player2, window.FORMNAME, {tab = "2"})
-	handlers.fields(player2, window.FORMNAME, {premium_buy_2 = true})
+	handlers.fields(player2, window.FORMNAME, {premium_buy_6 = true})
 	assert(inv2.contents["map:near"] == 1 and desk[PAPER] == 0)
 	handlers.fields(player2, window.FORMNAME, {tab = "2"})
 	-- Out of paper: out of stock, though a site is left for them.

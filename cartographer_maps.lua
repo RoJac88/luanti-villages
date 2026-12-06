@@ -1,7 +1,7 @@
 -- The cartographer's explorer maps (ticket 38), with lv_maps installed (an optional mod:
--- github.com/RoJac88/luanti_maps). lv_maps charts ocean temples and woodland cabins and draws
--- their maps; this decides who charts and where. A cartographer charts each kind from the
--- level of its map offer (premium.lua: ocean temples at tier 3, woodland cabins at 4),
+-- github.com/RoJac88/luanti_maps). lv_maps charts structures and draws their maps; this
+-- decides who charts and where. A cartographer charts each kind from the level of its map
+-- offer (premium.lua's MAPS: ocean temples at tier 3, woodland cabins at 4, trial chambers at 5),
 -- around its village's centre, and the trade window sells the maps of the village of the
 -- cartographer it is trading with.
 local core = minetest
