@@ -99,6 +99,9 @@ grep -E 'ERROR|stack traceback' "$work/server.log" | head -5 || true
 [ -f "$world/setup.done" ] || { echo "setup did not finish; see $work/server.log" >&2; exit 1; }
 # The template: the world without the code under test, which lvw.sh start puts in.
 rm -rf "$world/worldmods/living_villages" "$world/force_loaded.txt"
+# Mineclonia has no mcl_cozy, which mcl_decor needs: the world carries its own copy, in
+# worldmods, so a host's VoxeLibre worlds never see a second one.
+cp -RL "$cozy" "$world/worldmods/mcl_cozy"
 (cd "$work" && tar -cf "$name.tar" "$name")
 echo "template $work/$name.tar"
 if $push; then

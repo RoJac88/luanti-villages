@@ -39,6 +39,16 @@ local GRASS = "mcl_core:dirt_with_grass"
 local POND_RING, POND_CLEAR = 3, 8
 local MARKERS = {"mcl_core:glass", "mcl_wool:white", "mcl_core:goldblock"}
 local WATER = "mcl_core:water_source"
+-- The tavern and the church stand near the middle, where most villagers reach them: each
+-- planned within CENTRAL of the bell, measured centre to centre.
+local CENTRAL = 32
+-- No water within DOORSTEP of any door, and none DEEP or deeper within NEAR_DOOR, from 2
+-- under the door to 2 over (the pond, the cane channel): a villager stepping out must not
+-- walk into it. The farms' 1-deep irrigation cells, a few blocks off among the crops, are
+-- no danger.
+local DOORSTEP, NEAR_DOOR, DEEP = 2, 5, 2
+-- The cane channel's open ground round it, more than DOORSTEP, so no house goes beside it.
+local CANE_MARGIN = 6 -- over NEAR_DOOR
 
 -- Every trade the village must have, and the block that makes one.
 local REQUIRED = {
@@ -282,6 +292,41 @@ local function phase_census()
 	report.oak_logs = count_nodes({"mcl_core:tree"}, AREA)
 	report.bells = count_nodes({"mcl_bells:bell"}, AREA)
 	report.lava = count_nodes({"mcl_core:lava_source"}, AREA)
+	local doors = core.find_nodes_in_area({x = -AREA, y = G - 2, z = -AREA}, {x = AREA, y = G + 24, z = AREA},
+		{"group:door"})
+	local wet = {}
+	for _, d in ipairs(doors) do
+		local water = core.find_nodes_in_area({x = d.x - NEAR_DOOR, y = d.y - 2, z = d.z - NEAR_DOOR},
+			{x = d.x + NEAR_DOOR, y = d.y + 2, z = d.z + NEAR_DOOR}, {"group:water"})
+		for _, w in ipairs(water) do
+			local depth = 0
+			while core.get_item_group(node({x = w.x, y = w.y - depth, z = w.z}), "water") > 0 do depth = depth + 1 end
+			local step = math.max(math.abs(w.x - d.x), math.abs(w.z - d.z))
+			if step <= DOORSTEP or depth >= DEEP then
+				wet[#wet + 1] = core.pos_to_string(d)
+				log("census: door %s: water at %s, %d deep, %d away", core.pos_to_string(d), core.pos_to_string(w),
+					depth, step)
+				break
+			end
+		end
+	end
+	report.doors, report.wet_doors = #doors, wet
+	-- How far each adult's bed is from the tavern's jukebox and the cleric's block.
+	local reach = {}
+	for _, trade in ipairs({"keeper", "cleric"}) do
+		local j = jobsite_of(trade)
+		local sum, n, far = 0, 0, 0
+		for _, e in ipairs(j and villagers() or {}) do
+			if e._bed then
+				local d = vector.distance(e._bed, j)
+				sum, n = sum + d, n + 1
+				if d > 48 then far = far + 1 end
+			end
+		end
+		reach[trade] = {mean = n > 0 and math.floor(sum / n + 0.5) or nil, over_48 = far}
+		log("census: beds to the %s's block: mean %s, %d over 48", trade, tostring(reach[trade].mean), far)
+	end
+	report.reach = reach
 	write(WORLD .. "/lvw.conf", string.format(
 		"lv_keep_center = 0,%d,0\nlv_keep_radius = 96\nstatic_spawnpoint = 0,%d,0\n"
 		.. "mcl_disabled_structures = pillager_outpost\n", G, G + 20))
@@ -298,6 +343,9 @@ local function phase_census()
 	if chickens < 2 then return finish(false, "chickens by the smoker: " .. chickens) end
 	if cows < 2 then return finish(false, "cows by the cauldron: " .. cows) end
 	if report.bells ~= 1 then return finish(false, "bells: " .. report.bells .. " (another village?)") end
+	log("census: %d doors, %d with water on the doorstep or deep water near", #doors, #wet)
+	if #doors == 0 then return finish(false, "no doors found") end
+	if #wet > 0 then return finish(false, "water by the doors at " .. table.concat(wet, " ")) end
 	-- 7. The village saved for its Mineclonia twin (twin.lua).
 	local ok, saved = pcall(twin.save, core, WORLD, {x = -AREA, y = G - TWIN_BELOW, z = -AREA},
 		{x = AREA, y = G + TWIN_ABOVE, z = AREA}, G)
@@ -342,7 +390,7 @@ local function phase_extras()
 		end
 		report.placed[#report.placed + 1] = {what = "oak grove", pos = core.pos_to_string(grove)}
 	end
-	local cane = spot(14, 3, 25, 95)
+	local cane = spot(14, 3, 25, 95, CANE_MARGIN)
 	if cane then
 		for k = 1, 12 do
 			core.set_node({x = cane.x + k, y = G, z = cane.z + 1}, {name = WATER})
@@ -473,6 +521,27 @@ local function phase_village()
 	for _, b in ipairs(info) do names[#names + 1] = b.name end
 	report.plan = names
 	log("planned %d buildings: %s", #info, table.concat(names, " "))
+	local function middle(b)
+		local h = (b.hsize or 0) / 2
+		return {x = b.pos.x + h, z = b.pos.z + h}
+	end
+	local bell = middle(info[1])
+	report.central = {}
+	for _, b in ipairs(info) do
+		if b.name == "tavern" or b.name == "church" then
+			local m = middle(b)
+			report.central[b.name] = math.floor(math.sqrt((m.x - bell.x) ^ 2 + (m.z - bell.z) ^ 2) + 0.5)
+		end
+	end
+	for _, name in ipairs({"tavern", "church"}) do
+		local d = report.central[name]
+		if not d then return finish(false, "no " .. name .. " planned (try another lv_town_seed)") end
+		log("%s planned %d from the bell", name, d)
+		if d > CENTRAL then
+			return finish(false, string.format("the %s is %d from the bell, over %d (try another lv_town_seed)",
+				name, d, CENTRAL))
+		end
+	end
 	settlements.terraform(info, pr)
 	settlements.paths(info)
 	settlements.place_schematics(info, pr)
