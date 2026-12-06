@@ -370,7 +370,8 @@ end
 local village_index
 -- paths.lua as installed, for the paths villagers wore (mineclonia_buildings.lua).
 local paths_api
--- Installed below too (charting.lua, ticket 38a): the live charts the trade window sells maps of.
+-- Installed below too (cartographer_maps.lua, ticket 38a, with lv_maps): the live charts the
+-- trade window sells maps of.
 local charting
 
 core.register_on_mods_loaded(function()
@@ -992,12 +993,19 @@ if game.mineclonia and core.settings:get_bool("living_villages_mineclonia_buildi
 	-- Each dofile makes its own copy of mineclonia_village.lua: this one notices villagers.
 	mineclonia_village.WANTED = mineclonia_buildings.WANTED
 end
--- The cartographer's charts (ticket 38a): sites for explorer maps, found by generating land.
-charting = dofile(core.get_modpath("living_villages") .. "/charting.lua").install({
-	village_index = village_index, storage = path_storage, structures = rawget(_G, "mcl_structures")})
-if not charting then
-	core.log("warning", "[living_villages] no explorer map charts: mcl_structures is missing or the mapgen "
-		.. "has no structures")
+-- The cartographer's charts (ticket 38a): sites for explorer maps, found by generating land,
+-- with lv_maps installed (an optional mod); without it the cartographer sells no maps.
+do
+	local maps = rawget(_G, "lv_maps")
+	local line = dofile(core.get_modpath("living_villages") .. "/premium.lua").LINES.cartographer
+	charting = dofile(core.get_modpath("living_villages") .. "/cartographer_maps.lua").install({
+		maps = maps, village_index = village_index, goods = line and line.goods})
+	-- Charts this mod kept before lv_maps took them over.
+	local old = maps and path_storage:get_string("charting") or ""
+	if old ~= "" and maps.adopt(old) then
+		path_storage:set_string("charting", "")
+		core.log("action", "[living_villages] handed the explorer map charts to lv_maps")
+	end
 end
 -- Outermost, so one batch covers every building of the village.
 if not village_staffing.install(rawget(_G, "settlements"), rawget(_G, "mcl_structures"), job_roles, core,

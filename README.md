@@ -171,6 +171,9 @@ ordinary stairs and wooden doors. Iron doors still block them.
 - [`mcl_decor`](https://content.luanti.org/packages/EmoryNB/mcl_decor/), which is a separate mod,
   not part of VoxeLibre. Install it from ContentDB.
 - Optional: `doc_identifier` (the Lookup Tool) and `mcl_fishing`.
+- Optional: [`lv_maps`](https://github.com/RoJac88/luanti_maps) (Explorer Maps). With it, a
+  village's cartographer charts ocean temples and woodland cabins and sells their explorer
+  maps. Without it, the cartographer sells no explorer maps.
 
 ## Installation
 

@@ -3626,6 +3626,12 @@ The lines, by sub-ticket (one PR each, against `main`):
 
 ### 38. Explorer maps
 
+> Since 2026-12-06 charting and drawing live in their own mod, `lv_maps`
+> (github.com/RoJac88/luanti_maps): `charting.lua`, `explorer_map.lua` and their tests moved
+> there, and `/living_villages_charts` became `/lv_maps_charts`. This mod keeps the
+> cartographer's side (`cartographer_maps.lua`, the premium offers), active only with
+> `lv_maps` installed.
+
 The cartographer's premium goods, as vanilla's: an ocean explorer map and a woodland
 explorer map. VoxeLibre has neither (its `villager.lua` leaves both trades as `FIXME`, and
 `mcl_maps` has a `TODO` for them), so this ticket draws them. VoxeLibre's stand-ins for the

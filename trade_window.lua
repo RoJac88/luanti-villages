@@ -436,7 +436,8 @@ end
 
 function M.install(def, deps)
 	local possessions, gossip, clock = deps.possessions, deps.gossip, deps.clock
-	-- The live charts (charting.lua's install), for the cartographer's explorer maps (38c).
+	-- The live charts (cartographer_maps.lua's install, with lv_maps), for the cartographer's
+	-- explorer maps (38c).
 	local charting = deps.charting
 	local asks = deps.asks or dofile(core.get_modpath("living_villages") .. "/asks.lua")
 	local prices = deps.prices or dofile(core.get_modpath("living_villages") .. "/prices.lua")

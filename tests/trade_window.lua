@@ -18,6 +18,8 @@ minetest = {
 	dir_to_yaw = function() return 0 end,
 	registered_items = {},
 }
+-- With lv_maps installed (an optional mod): the cartographer sells explorer maps.
+lv_maps = {}
 local window = dofile("trade_window.lua")
 local premium = dofile("premium.lua")
 local EMERALD, BREAD, FISH, IRON = "mcl_core:emerald", "mcl_farming:bread", "mcl_fishing:salmon_raw", "mcl_core:iron_ingot"
