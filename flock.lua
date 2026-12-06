@@ -22,6 +22,7 @@
 -- belongings (possessions.lua), up to KEEP_WOOL of a colour. The wool grows back when
 -- the sheep next eats grass, as vanilla's does.
 local core = minetest
+local game = dofile(core.get_modpath("living_villages") .. "/game.lua")
 local common = dofile(core.get_modpath("living_villages") .. "/common.lua")
 local cells = dofile(core.get_modpath("living_villages") .. "/cells.lua")
 local clock = dofile(core.get_modpath("living_villages") .. "/economy_clock.lua")
@@ -293,7 +294,7 @@ local function steer(ent, shepherd_pos)
 	if math.abs(shepherd_pos.y - sheep_pos.y) > MAX_RISE then return end
 	if distance > FAR and line_blocked(sheep_pos, shepherd_pos) then
 		-- Left where it stands; vanilla's wander takes over.
-		if st.pull then st.pull = nil; if ent.stand then ent:stand() end end
+		if st.pull then st.pull = nil; game.stand(ent) end
 		return
 	end
 	if st.pull then
@@ -328,8 +329,8 @@ local function spawn_sheep(self, session, pos, size, count)
 	if village_count(self, pos, count) >= VILLAGE_CAP then return end
 	session.spawn_at = session.clock + SPAWN_GAP
 	local cell = find_spot(pos, 2, 6)
-	if not cell or not (mcl_mobs and mcl_mobs.spawn) then return end
-	local obj = mcl_mobs.spawn({x = cell.x, y = cell.y, z = cell.z}, SHEEP)
+	if not cell then return end
+	local obj = game.spawn({x = cell.x, y = cell.y, z = cell.z}, SHEEP)
 	local ent = obj and obj.get_luaentity and obj:get_luaentity()
 	if not ent then return end
 	ent._villages_shepherd = self._id
@@ -918,7 +919,7 @@ end
 
 local function stop_pull(self, st)
 	st.pull = nil
-	self:stand()
+	game.stand(self)
 end
 
 local function rest(self, st)
@@ -994,13 +995,13 @@ local function pull_step(self, st, dtime)
 		rest(self, st)
 		return true
 	end
-	self:turn_in_direction(dx, dz, 0)
+	game.turn_toward(self, dx, dz, 0)
 	self.state = "walk"
 	if pull.run then
-		self:set_velocity(self.run_velocity or self.walk_velocity)
+		self:set_velocity(game.walk_speed(self, true))
 		self:set_animation("run")
 	else
-		self:set_velocity(self.walk_velocity)
+		self:set_velocity(game.walk_speed(self))
 		self:set_animation("walk")
 	end
 	return true
@@ -1026,7 +1027,7 @@ local function stop_at_ledge(self)
 	local speed = math.sqrt(v.x * v.x + v.z * v.z)
 	if speed < 0.1 then return end
 	if unsafe_ahead(self, pos, v.x / speed, v.z / speed) == "drop" then
-		self:stand()
+		game.stand(self)
 	end
 end
 

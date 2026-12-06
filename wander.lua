@@ -14,6 +14,7 @@
 -- also keeps the legs from climbing above that level (the well's rim, #11); a
 -- villager already higher is not held to it.
 local core = minetest
+local game = dofile(core.get_modpath("living_villages") .. "/game.lua")
 local common = dofile(core.get_modpath("living_villages") .. "/common.lua")
 
 -- Vanilla stops a walk with a 30% chance each second, so its walks average
@@ -117,7 +118,7 @@ end
 
 local function finish(self)
 	self._villages_wander = nil
-	self:stand()
+	game.stand(self)
 end
 
 local function angle_between(a, b)
@@ -136,13 +137,13 @@ local function drive(self, leg, pos, dtime)
 		leg.progress_elapsed = leg.progress_elapsed + dtime
 		if leg.progress_elapsed > STALL_SECONDS then return false end
 	end
-	self:turn_in_direction(dx, dz, TURN_DELAY)
+	game.turn_toward(self, dx, dz, TURN_DELAY)
 	local facing = (self.object:get_yaw() or 0) + (self.rotate or 0)
 	if angle_between(facing, -math.atan2(dx, dz)) > FACING_TOLERANCE then
 		self:set_velocity(0)
 		self:set_animation("stand")
 	else
-		self:set_velocity(self.walk_velocity)
+		self:set_velocity(game.walk_speed(self))
 		self:set_animation("walk")
 	end
 	return true
