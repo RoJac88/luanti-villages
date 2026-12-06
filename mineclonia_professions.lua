@@ -11,6 +11,14 @@
 -- So each of those methods sees no profession, which is Mineclonia's unemployed, for the
 -- length of the call, and the villager keeps ours afterwards unless the call gave it one; and
 -- a save carries such a profession under a name of ours, put back once Mineclonia has read it.
+--
+-- A villager also keeps its profession when it loses its job block. Mineclonia takes the
+-- profession of a villager that has never traded with a player (`_xp` 0), which is every
+-- one of ours, when its job site goes: destroyed, or given up because its own walk there ran
+-- past a minute. On the thinkpad twin (2026-12-06, day 9) the mason quarried at the generator
+-- for our production, Mineclonia's walk to its stonecutter timed out, and the mason was left
+-- with none. VoxeLibre keeps the profession in both cases, and Mineclonia's own job search
+-- takes the freed block back.
 local M = {}
 
 -- The methods that look the profession up and assert it is there.
@@ -46,6 +54,15 @@ end
 function M.install(def)
 	for _, name in ipairs(M.METHODS) do
 		if def[name] then def[name] = hidden(def[name]) end
+	end
+	if def.post_relinquish_job_site then
+		def.post_relinquish_job_site = function(self)
+			local log = rawget(_G, "core") and core.log
+			if log then
+				log("action", "[living_villages] villager " .. tostring(self._id or "?"):sub(1, 6) .. " ("
+					.. tostring(self._profession) .. ") lost its job site and keeps its profession")
+			end
+		end
 	end
 	local save, activate = def.get_staticdata, def.on_activate
 	if save then
