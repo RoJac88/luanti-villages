@@ -38,4 +38,17 @@ minetest.registered_aliases = {["mcl_core:tree"] = "mcl_trees:tree_oak"}
 assert(game.resolve("mcl_core:tree") == "mcl_trees:tree_oak" and game.resolve("mcl_core:cobble") == "mcl_core:cobble")
 assert(game.resolve(nil) == nil)
 minetest.registered_aliases = nil
+-- Turning: VoxeLibre's turn_in_direction when the mob has it, else Mineclonia's set_yaw
+-- with the yaw it faces (none crashed on Mineclonia: fisherman.lua, 2026-12-06).
+local turned
+game.turn_toward({turn_in_direction = function(_, dx, dz, delay) turned = {dx, dz, delay} end}, 1, 2, 3)
+assert(turned[1] == 1 and turned[2] == 2 and turned[3] == 3)
+local yaw
+game.turn_toward({set_yaw = function(_, y) yaw = y end}, 0, 1)
+assert(yaw == 0, "facing +z is yaw 0")
+game.turn_toward({set_yaw = function(_, y) yaw = y end}, 1, 0)
+assert(math.abs(yaw + math.pi / 2) < 1e-9, "facing +x is yaw -pi/2")
+yaw = nil
+game.turn_toward({set_yaw = function(_, y) yaw = y end}, 0, 0)
+assert(yaw == nil, "no direction, no turn")
 print("game: ok")

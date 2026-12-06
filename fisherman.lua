@@ -19,6 +19,7 @@
 -- A day with no pond in reach is noted (`_villages_no_water`), and a fisherman labouring
 -- that day (production.lua's idle_today: no pond, or a catch nobody buys) starts no trip.
 local core = minetest
+local game = dofile(core.get_modpath("living_villages") .. "/game.lua")
 local common = dofile(core.get_modpath("living_villages") .. "/common.lua")
 local roles = dofile(core.get_modpath("living_villages") .. "/chest_roles.lua")
 local cells = dofile(core.get_modpath("living_villages") .. "/cells.lua")
@@ -493,7 +494,9 @@ local function install(def)
 	local original_activate = def.on_activate
 	local original_custom = def.do_custom
 	local original_deactivate = def.on_deactivate
+	-- Mineclonia's mobs have no turn_in_direction (game.lua's turn_toward).
 	local turn_in_direction = def.turn_in_direction or mcl_mobs.mob_class.turn_in_direction
+		or function(self, dx, dz) game.turn_toward(self, dx, dz) end
 
 	-- A villager already employed as a fisherman when its mapblock loads needs
 	-- the flag restored, and one saved with the flag and no such job loses it. A

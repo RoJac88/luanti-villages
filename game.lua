@@ -41,6 +41,15 @@ function M.resolve(name)
 	return aliases and aliases[name] or name
 end
 
+-- Turn a mob to face along (dx, dz). VoxeLibre's mob_class:turn_in_direction takes the
+-- turn smoothly, over `delay`; Mineclonia has none, and its set_yaw takes the yaw the mob
+-- faces (its rotate_axis takes off self.rotate), which turns it at once.
+function M.turn_toward(self, dx, dz, delay)
+	if dx == 0 and dz == 0 then return end
+	if self.turn_in_direction then return self:turn_in_direction(dx, dz, delay) end
+	if self.set_yaw then return self:set_yaw(-math.atan2(dx, dz)) end
+end
+
 function M.native_gopath(arg2, arg3)
 	local t = type(arg2)
 	return t ~= "function" and t ~= "table" and arg3 ~= true

@@ -470,7 +470,7 @@ local function follow(self, dtime)
 		end
 	end
 
-	self:turn_in_direction(dx, dz, TURN_DELAY)
+	game.turn_toward(self, dx, dz, TURN_DELAY)
 	local facing = (self.object:get_yaw() or 0) + (self.rotate or 0)
 	if distance > 0.05 and angle_between(facing, -math.atan2(dx, dz)) > FACING_TOLERANCE then
 		-- set_velocity(0) only zeroes the acceleration; stop what is moving too.
