@@ -50,6 +50,25 @@ function M.turn_toward(self, dx, dz, delay)
 	if self.set_yaw then return self:set_yaw(-math.atan2(dx, dz)) end
 end
 
+-- The speed to hand a mob's set_velocity: VoxeLibre's walk_velocity and run_velocity.
+-- Mineclonia's mobs have neither (set_velocity(nil) crashed vm-mc as a shepherd pulled a
+-- sheep, 2026-12-06); they walk at movement_speed, and a run is 1.25 of it, a panicking
+-- sheep's speed in Minecraft.
+function M.walk_speed(self, run)
+	if self.walk_velocity then return run and self.run_velocity or self.walk_velocity end
+	local speed = self.movement_speed or 1
+	return run and speed * 1.25 or speed
+end
+
+-- Stop a mob where it stands: VoxeLibre's stand(); Mineclonia's halt_in_tracks, with the
+-- stand animation, which is what Mineclonia's own mobs do to stop.
+function M.stand(self)
+	if self.stand then return self:stand() end
+	if self.halt_in_tracks then self:halt_in_tracks() end
+	self.state = "stand"
+	if self.set_animation then self:set_animation("stand") end
+end
+
 -- Add a mob. VoxeLibre's mcl_mobs.spawn; on Mineclonia that call is deprecated and logs an
 -- ERROR each time, so the entity is added as it does it, with core.add_entity.
 function M.spawn(pos, name)

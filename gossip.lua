@@ -414,6 +414,9 @@ local function install_golem(golem_def)
 		self._villages_gossip_scan = (self._villages_gossip_scan or math.random() * GOLEM_SCAN_SECONDS) - dtime
 		if self._villages_gossip_scan > 0 then return result end
 		self._villages_gossip_scan = GOLEM_SCAN_SECONDS
+		-- Mineclonia's golem turns on a player of low reputation by itself
+		-- (mobs_mc/iron_golem.lua), and has no do_attack.
+		if not self.do_attack then return result end
 		if self._villages_player_built or self.state == "attack" or not enabled() then return result end
 		local pos = self.object:get_pos()
 		local target = pos and hated_player(self, pos)

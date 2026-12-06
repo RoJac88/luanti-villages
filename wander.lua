@@ -118,7 +118,7 @@ end
 
 local function finish(self)
 	self._villages_wander = nil
-	self:stand()
+	game.stand(self)
 end
 
 local function angle_between(a, b)
@@ -143,7 +143,7 @@ local function drive(self, leg, pos, dtime)
 		self:set_velocity(0)
 		self:set_animation("stand")
 	else
-		self:set_velocity(self.walk_velocity)
+		self:set_velocity(game.walk_speed(self))
 		self:set_animation("walk")
 	end
 	return true

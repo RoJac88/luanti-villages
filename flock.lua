@@ -294,7 +294,7 @@ local function steer(ent, shepherd_pos)
 	if math.abs(shepherd_pos.y - sheep_pos.y) > MAX_RISE then return end
 	if distance > FAR and line_blocked(sheep_pos, shepherd_pos) then
 		-- Left where it stands; vanilla's wander takes over.
-		if st.pull then st.pull = nil; if ent.stand then ent:stand() end end
+		if st.pull then st.pull = nil; game.stand(ent) end
 		return
 	end
 	if st.pull then
@@ -919,7 +919,7 @@ end
 
 local function stop_pull(self, st)
 	st.pull = nil
-	self:stand()
+	game.stand(self)
 end
 
 local function rest(self, st)
@@ -998,10 +998,10 @@ local function pull_step(self, st, dtime)
 	game.turn_toward(self, dx, dz, 0)
 	self.state = "walk"
 	if pull.run then
-		self:set_velocity(self.run_velocity or self.walk_velocity)
+		self:set_velocity(game.walk_speed(self, true))
 		self:set_animation("run")
 	else
-		self:set_velocity(self.walk_velocity)
+		self:set_velocity(game.walk_speed(self))
 		self:set_animation("walk")
 	end
 	return true
@@ -1027,7 +1027,7 @@ local function stop_at_ledge(self)
 	local speed = math.sqrt(v.x * v.x + v.z * v.z)
 	if speed < 0.1 then return end
 	if unsafe_ahead(self, pos, v.x / speed, v.z / speed) == "drop" then
-		self:stand()
+		game.stand(self)
 	end
 end
 

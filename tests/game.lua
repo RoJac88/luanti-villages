@@ -62,4 +62,16 @@ mcla = dofile("game.lua")
 mobs_mc = nil
 assert(mcla.spawn({}, "mobs_mc:sheep") and spawned == "core mobs_mc:sheep")
 mcl_mobs, minetest.add_entity = nil, nil
+-- Speeds: VoxeLibre's own; Mineclonia's movement_speed, a run 1.25 of it.
+assert(game.walk_speed({walk_velocity = 1, run_velocity = 2}) == 1 and game.walk_speed({walk_velocity = 1, run_velocity = 2}, true) == 2)
+assert(game.walk_speed({walk_velocity = 1}, true) == 1)
+assert(game.walk_speed({movement_speed = 4}) == 4 and game.walk_speed({movement_speed = 4}, true) == 5)
+assert(game.walk_speed({}) == 1)
+-- Standing: VoxeLibre's stand(); Mineclonia halts in its tracks.
+local stood
+game.stand({stand = function() stood = "vl" end})
+assert(stood == "vl")
+local halted = {halt_in_tracks = function() stood = "mcla" end, set_animation = function(m, a) m.anim = a end}
+game.stand(halted)
+assert(stood == "mcla" and halted.state == "stand" and halted.anim == "stand")
 print("game: ok")
