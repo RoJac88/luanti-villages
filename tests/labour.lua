@@ -515,6 +515,18 @@ do
 	nodes[key(at(6, 0, 0))] = nil
 	nodes[key(at(7, 1, 0))] = "mcl_core:water_flowing"
 
+	-- Mined, the cell is refilled at once, so no lava flows through it onto the quarrier's
+	-- stand (vm-mc, 2026-12-06). The tests below open it to cover a refill that failed.
+	-- (As quinn, below: the cell stays claimed by whoever mined it.)
+	local una = villager({_id = "quinn"})
+	una._villages_labour = {day = day, activity = "quarrier"}
+	labour.step(una, now + 900)
+	una.arrive()
+	assert(count(una, "mcl_core:cobble") == 1 and nodes[key(at(6, 1, 0))] == "mcl_core:cobble", "refilled at once")
+	labour.release(una, true)
+	una._villages_labour = nil
+	labour.REFILL_AT_ONCE = false
+
 	local quinn = villager({_id = "quinn"})
 	local targets = labour.quarry_targets(quinn)
 	assert(#targets == 1 and targets[1].kind == "cobble" and targets[1].pos.x == 6)
