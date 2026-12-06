@@ -33,7 +33,9 @@ hills or decorations) and runs the `lv_town` world mod's setup. The setup:
 5. writes `census.json`, plus `lvw.conf` with `lv_keep`'s centre and the spawn point;
 6. saves the village in `twin/` for its Mineclonia twin (below), then shuts down.
 
-The build fails, and says why, if any trade is missing, if a villager has no stash, if
+The build fails, and says why, if the tavern or the church is planned more than 32 blocks
+from the bell, if any door has water within 2 blocks or water 2 deep within 5 (the farms'
+1-deep irrigation a few blocks off is allowed), if any trade is missing, if a villager has no stash, if
 there are fewer than two chickens or two cows, or if there isn't exactly one bell (one village). The
 `lv_town` mod stays in the template, and it declines every village VoxeLibre would
 generate, so the test village is the only one however far the world grows, and `lvw.conf`
@@ -90,7 +92,25 @@ The twin's `lvw.conf` turns off `living_villages_mineclonia_buildings`. The vill
 has our tavern, butcher and church; with it on, our code built a second church over the
 first and took the cleric's pulpit.
 
-Running the two templates side by side is the next step.
+The census also logs how far the beds are from the keeper's jukebox and the cleric's block.
+Seed 1 on 2026-12-06 (77b4a96): tavern and church 16 from the bell, beds a mean 32 from the
+tavern and 37 from the church, 36 doors and none wet. Seeds 3-6 failed (mushroom island, no
+plan, trades whose job blocks nobody took).
+
+The twin carries its own `mcl_cozy` in `worldmods`, since Mineclonia has none.
+
+To run the two games side by side, on the same code:
+
+```sh
+scp LVTown-1.tar LVTwin-1.tar rodri@thinkpad-win11:
+tools/lv_world/push-mod.sh origin/main vm
+# on the thinkpad
+~/lvw.sh new vm-vl ~/LVTown-1.tar && ~/lvw.sh new vm-mc ~/LVTwin-1.tar
+~/lvw.sh start vm-vl 30124 vm mcl_doWeatherCycle=false
+~/lvw.sh start vm-mc 30125 vm mcl_doWeatherCycle=false
+```
+
+`compare.sh --logs` compares their logs as it does a pair.
 
 ## Running a pair
 
