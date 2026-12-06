@@ -22,6 +22,7 @@
 -- belongings (possessions.lua), up to KEEP_WOOL of a colour. The wool grows back when
 -- the sheep next eats grass, as vanilla's does.
 local core = minetest
+local game = dofile(core.get_modpath("living_villages") .. "/game.lua")
 local common = dofile(core.get_modpath("living_villages") .. "/common.lua")
 local cells = dofile(core.get_modpath("living_villages") .. "/cells.lua")
 local clock = dofile(core.get_modpath("living_villages") .. "/economy_clock.lua")
@@ -994,7 +995,7 @@ local function pull_step(self, st, dtime)
 		rest(self, st)
 		return true
 	end
-	self:turn_in_direction(dx, dz, 0)
+	game.turn_toward(self, dx, dz, 0)
 	self.state = "walk"
 	if pull.run then
 		self:set_velocity(self.run_velocity or self.walk_velocity)
