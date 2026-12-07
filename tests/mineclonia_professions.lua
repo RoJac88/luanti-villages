@@ -59,6 +59,13 @@ for _, profession in ipairs({"builder", "unemployed", "farmer"}) do
 	assert(again._profession == profession and again[professions.SAVED_AS] == nil, profession .. " back after loading")
 end
 
+-- Losing the job site leaves the profession: Mineclonia's own reset never runs.
+local reset = {post_relinquish_job_site = function(self) self._profession = nil end}
+professions.install(reset)
+local mason = {_profession = "mason", _xp = 0}
+reset.post_relinquish_job_site(mason)
+assert(mason._profession == "mason", "the profession kept after losing the job site")
+
 -- Methods Mineclonia lacks are left alone.
 local bare = {}
 professions.install(bare)
